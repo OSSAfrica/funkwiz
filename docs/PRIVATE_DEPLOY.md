@@ -91,6 +91,31 @@ different from your local development code. No local accounts, quizzes or report
 are uploaded by deployment; import quiz JSON through the teacher interface as needed.
 Google and email remain optional and require separate configuration.
 
+## Enable hosted SaaS signup
+
+The public `funkwiz.ossafrica.org` deployment starts in owner-only Personal mode.
+To enable hosted signup, create a Google OAuth web client with this authorized
+redirect URI:
+
+```text
+https://funkwiz.ossafrica.org/api/auth/callback/google
+```
+
+Add `FUNKWIZ_MODE`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET` to the
+ignored `.deploy/official-hosted/secrets.json`, then deploy that target:
+
+```sh
+FUNKWIZ_DEPLOY_DIR=.deploy/official-hosted bun run deploy:private
+```
+
+In hosted mode, verified Google sign-in creates a Free tenant and its private
+owner workspace. Hosted accounts use Google only. Personal and School
+deployments retain their existing password and setup-code flows. Hosted signup
+is not enabled until real Google OAuth credentials are configured and this
+deployment is updated. Each workspace gets 20 AI drafts per UTC day unless
+`QUIZ_AI_DAILY_LIMIT` sets another positive limit; there is no installation-wide
+cap, so also watch provider spending. Billing and paid-plan limits remain future work.
+
 ## Before pushing source
 
 ```sh

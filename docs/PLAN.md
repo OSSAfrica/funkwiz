@@ -7,9 +7,14 @@
 One teacher hosts classroom quizzes for students who join using a code and
 nickname. Each installation owns its teacher configuration and database.
 Opt-in School mode supports invited teachers and scoped workspaces for a
-school/team operating its own installation. Personal mode remains the default. See
+school/team operating its own installation. Personal mode remains the default
+for individual deployments. A separate Hosted mode supports Google-only signup
+and creates an isolated Free tenant and owner workspace for each new account.
+Individual deployments keep their setup-code and password authentication.
+
+Hosted signup requires operator-configured Google OAuth credentials. Billing,
+paid-plan entitlements and SaaS operations are not implemented. See
 [future features](FUTURE_FEATURES.md) for the next collaboration improvements.
-An open-registration public service is outside the current scope.
 
 School quizzes start as private drafts and are shared explicitly. Workspace
 Owners/Admins can view all reports in their workspace, with unasked question
@@ -36,6 +41,8 @@ colleague’s own draft for editing. See [the workspace guide](WORKSPACES.md).
   Admin reports, explicit Personal-library migration and host-access revocation.
 - Private deployment configuration, isolated build output and target guards that
   keep operator account/resource details out of the public template.
+- Google-only Hosted signup with automatic per-account tenant/workspace
+  provisioning, separate from Personal and School installation modes.
 - Adoption/contribution guides, documentation index and glossary, teacher/student
   guides, operations reference and a separate future-feature discussion.
 
@@ -51,6 +58,9 @@ colleague’s own draft for editing. See [the workspace guide](WORKSPACES.md).
 - Pilot the AI draft flow across configured Workers AI and AI Gateway accounts;
   confirm model availability, output quality and usage behavior in deployed and
   local environments.
+- Configure Google OAuth secrets for the public hosted deployment, then add
+  hosted plan entitlements and per-tenant quota overrides; the current AI daily
+  quota is an operator-level installation setting.
 - Keep the hosted provider layer extensible: consider OpenAI API and Anthropic
   API models through AI Gateway after the Workers AI pilot, with a model allowlist
   and per-tenant usage limits. ChatGPT/Claude app subscriptions are not API keys.

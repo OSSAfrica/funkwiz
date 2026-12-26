@@ -170,6 +170,19 @@ export const organization = sqliteTable("organization", {
   metadata: text("metadata"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
 });
+export const hostedTenant = sqliteTable("hosted_tenant", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  organizationId: text("organization_id")
+    .notNull()
+    .unique()
+    .references(() => organization.id, { onDelete: "cascade" }),
+  plan: text("plan", { enum: ["free"] })
+    .notNull()
+    .default("free"),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+});
 export const member = sqliteTable(
   "member",
   {

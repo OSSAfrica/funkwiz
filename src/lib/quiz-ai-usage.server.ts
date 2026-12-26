@@ -11,15 +11,17 @@ export function usageScope(scope: {
 
 const utcDay = (now: number) => new Date(now).toISOString().slice(0, 10);
 
-/** Zero means unlimited. */
-export function configuredDailyLimit(raw: string | undefined) {
-  if (!raw?.trim()) return 0;
-  const limit = Number(raw);
+/** Public signup must not expose the operator to unlimited AI charges. */
+export const HOSTED_DAILY_LIMIT = 20;
+
+/** Zero means unlimited, except in Hosted mode where it selects the default cap. */
+export function configuredDailyLimit(raw: string | undefined, hosted = false) {
+  const limit = Number(raw?.trim() || 0);
   if (!Number.isSafeInteger(limit) || limit < 0 || limit > 1_000_000)
     throw new Error(
       "The AI daily generation limit must be an integer from 0 to 1,000,000.",
     );
-  return limit;
+  return limit === 0 && hosted ? HOSTED_DAILY_LIMIT : limit;
 }
 
 export async function aiUsageToday(

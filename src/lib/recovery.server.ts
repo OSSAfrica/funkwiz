@@ -7,6 +7,7 @@ import {
 import { z } from "zod";
 import {
   isTeacher,
+  hostedMode,
   teacherEmail,
   resetEmailConfigured,
   type AuthSettings,
@@ -29,6 +30,11 @@ export function teacherRecovery(settings: AuthSettings) {
           body: z.object({ email: z.email().max(254) }),
         },
         async (ctx) => {
+          if (hostedMode(settings))
+            return Response.json(
+              { message: "Hosted accounts currently use Google sign-in." },
+              { status: 403 },
+            );
           const provider = await selectedEmailProvider(settings);
           if (!resetEmailConfigured(settings, provider))
             return Response.json(
@@ -86,6 +92,11 @@ export function teacherRecovery(settings: AuthSettings) {
           }),
         },
         async (ctx) => {
+          if (hostedMode(settings))
+            return Response.json(
+              { message: "Hosted accounts currently use Google sign-in." },
+              { status: 403 },
+            );
           const valid = setupCodeMatches(
             ctx.body.setupCode,
             settings.TEACHER_SETUP_TOKEN ?? "",

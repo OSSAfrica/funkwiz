@@ -75,6 +75,7 @@ export const Route = createFileRoute("/")({
     return {
       quizzes,
       hasPassword: password.hasPassword,
+      passwordAuthEnabled: password.passwordAuthEnabled,
       sessions,
       emailSettings,
       workspace,
@@ -126,6 +127,7 @@ function Home() {
         section={section}
         teacher={teacher}
         hasPassword={initial.hasPassword}
+        passwordAuthEnabled={initial.passwordAuthEnabled}
         emailSettings={initial.emailSettings}
       />
     </>

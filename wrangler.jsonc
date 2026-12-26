@@ -15,7 +15,7 @@
   "vars": {
     "QUIZ_AI_ENABLED": "true",
     "QUIZ_AI_MODEL": "@cf/qwen/qwen3.8-27b",
-    // Zero leaves generation unlimited; use a positive number for a daily cap.
+    // Zero leaves generation unlimited (20 per workspace in Hosted mode); use a positive number for a daily cap.
     "QUIZ_AI_DAILY_LIMIT": "0",
     // Leave empty for Workers AI directly; set a gateway ID for AI Gateway.
     "QUIZ_AI_GATEWAY_ID": "",

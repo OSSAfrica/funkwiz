@@ -31,6 +31,21 @@ test("Google is omitted unless both server credentials are nonempty", () => {
     { clientId: "id", clientSecret: "secret", prompt: "select_account" },
   );
 });
+test("Hosted mode needs Google credentials but no configured teacher", () => {
+  const hosted = {
+    ...base,
+    TEACHER_EMAIL: undefined,
+    FUNKWIZ_MODE: "hosted",
+    GOOGLE_CLIENT_ID: "id",
+    GOOGLE_CLIENT_SECRET: "secret",
+  };
+  assert.equal(authConfigured(hosted), true);
+  assert.equal(
+    authConfigured({ ...hosted, GOOGLE_CLIENT_SECRET: undefined }),
+    false,
+  );
+  assert.equal(authConfigured({ ...hosted, FUNKWIZ_MODE: "personal" }), false);
+});
 test("teacher access requires the exact normalized email", () => {
   assert.equal(isTeacher(" TEACHER@EXAMPLE.TEST ", base), true);
   for (const email of [

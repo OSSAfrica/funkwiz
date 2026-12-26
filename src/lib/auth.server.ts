@@ -19,10 +19,12 @@ import * as schema from "@/db/schema";
 import {
   authConfigured,
   googleProvider,
+  hostedMode,
   isTeacher,
   schoolMode,
   teacherEmail,
   trustedOrigins,
+  workspaceMode,
 } from "./auth-policy";
 
 export function database() {
@@ -34,6 +36,42 @@ export function createAuth(useStartCookies = true) {
   const db = database();
   const google = googleProvider(env);
   const school = schoolMode(env);
+  const hosted = hostedMode(env);
+  const workspacesEnabled = workspaceMode(env);
+  async function ensureHostedTenant(user: { id: string; name: string }) {
+    const displayName = user.name.trim().slice(0, 70) || "Teacher";
+    const organizationId = crypto.randomUUID();
+    const memberId = crypto.randomUUID();
+    const slugBase =
+      displayName
+        .toLowerCase()
+        .normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "")
+        .slice(0, 40) || "teacher";
+    const slug = `${slugBase}-${user.id
+      .replace(/[^a-zA-Z0-9]/g, "")
+      .slice(0, 10)
+      .toLowerCase()}`;
+    const now = Date.now();
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO organization (id, name, slug, logo, metadata, created_at) SELECT ?, ?, ?, NULL, NULL, ? WHERE NOT EXISTS (SELECT 1 FROM hosted_tenant WHERE user_id = ?)",
+      ).bind(organizationId, `${displayName}'s classroom`, slug, now, user.id),
+      env.DB.prepare(
+        "INSERT OR IGNORE INTO hosted_tenant (user_id, organization_id, plan, created_at) SELECT ?, ?, 'free', ? WHERE EXISTS (SELECT 1 FROM organization WHERE id = ?) AND NOT EXISTS (SELECT 1 FROM hosted_tenant WHERE user_id = ?)",
+      ).bind(user.id, organizationId, now, organizationId, user.id),
+      env.DB.prepare(
+        "INSERT OR IGNORE INTO member (id, organization_id, user_id, role, created_at) SELECT ?, organization_id, ?, 'owner', ? FROM hosted_tenant WHERE user_id = ?",
+      ).bind(memberId, user.id, now, user.id),
+    ]);
+    return db
+      .select({ organizationId: schema.hostedTenant.organizationId })
+      .from(schema.hostedTenant)
+      .where(eq(schema.hostedTenant.userId, user.id))
+      .get();
+  }
   const workspaces = organization({
     roles: { owner: ownerAc, admin: adminAc, teacher: memberAc },
     creatorRole: "owner",
@@ -66,7 +104,7 @@ export function createAuth(useStartCookies = true) {
     }),
     trustedOrigins: trustedOrigins(env),
     emailAndPassword: {
-      enabled: true,
+      enabled: !hosted,
       minPasswordLength: 12,
       maxPasswordLength: 128,
       revokeSessionsOnPasswordReset: true,
@@ -87,7 +125,9 @@ export function createAuth(useStartCookies = true) {
       "/request-password-reset",
       ...Object.values(workspaces.endpoints).map((endpoint) => endpoint.path),
     ],
-    socialProviders: google ? { google } : {},
+    socialProviders: google
+      ? { google: { ...google, requireEmailVerification: true } }
+      : {},
     account: {
       accountLinking: { enabled: true, trustedProviders: ["google"] },
     },
@@ -141,7 +181,14 @@ export function createAuth(useStartCookies = true) {
           );
       }),
       before: createAuthMiddleware(async (ctx) => {
-        if (ctx.path.startsWith("/organization/") && !school)
+        if (
+          hosted &&
+          (ctx.path === "/change-password" || ctx.path === "/set-password")
+        )
+          throw new APIError("FORBIDDEN", {
+            message: "Hosted accounts currently use Google sign-in.",
+          });
+        if (ctx.path.startsWith("/organization/") && !workspacesEnabled)
           throw new APIError("FORBIDDEN", {
             message: "School mode is not enabled.",
           });
@@ -170,6 +217,13 @@ export function createAuth(useStartCookies = true) {
                 recovering.email;
           }
         }
+        if (
+          hosted &&
+          (ctx.path === "/sign-in/email" || ctx.path === "/sign-up/email")
+        )
+          throw new APIError("FORBIDDEN", {
+            message: "Hosted accounts currently use Google sign-in.",
+          });
         if (ctx.path === "/sign-in/email" || ctx.path === "/sign-up/email") {
           if (
             !isTeacher(ctx.body?.email, env) &&
@@ -223,7 +277,8 @@ export function createAuth(useStartCookies = true) {
           before: async (user, ctx) => {
             if (
               !isTeacher(user.email, env) &&
-              !(school && (await schoolEmailAllowed(user.email, env)))
+              !(school && (await schoolEmailAllowed(user.email, env))) &&
+              !(hosted && user.emailVerified)
             )
               throw new APIError("FORBIDDEN", {
                 message: "This workspace is reserved for its teacher.",
@@ -250,6 +305,7 @@ export function createAuth(useStartCookies = true) {
             };
           },
           after: async (user) => {
+            if (hosted) await ensureHostedTenant(user);
             await sendAccountNotification(env, user, "welcome");
           },
         },
@@ -258,7 +314,8 @@ export function createAuth(useStartCookies = true) {
             if (
               user.email &&
               !isTeacher(user.email, env) &&
-              !(school && (await schoolEmailAllowed(user.email, env)))
+              !(school && (await schoolEmailAllowed(user.email, env))) &&
+              !(hosted && user.emailVerified)
             )
               throw new APIError("FORBIDDEN", {
                 message: "The teacher email cannot be changed here.",
@@ -271,11 +328,35 @@ export function createAuth(useStartCookies = true) {
         create: {
           before: async (session) => {
             const owner = await db
-              .select({ email: schema.user.email })
+              .select({
+                email: schema.user.email,
+                name: schema.user.name,
+                emailVerified: schema.user.emailVerified,
+              })
               .from(schema.user)
               .where(eq(schema.user.id, session.userId))
               .get();
-            if (!owner || !(await schoolEmailAllowed(owner.email, env)))
+            if (!owner)
+              throw new APIError("FORBIDDEN", {
+                message: "Teacher access is required.",
+              });
+            if (hosted) {
+              const tenant = await ensureHostedTenant({
+                id: session.userId,
+                name: owner.name,
+              });
+              if (!owner.emailVerified || !tenant)
+                throw new APIError("FORBIDDEN", {
+                  message: "A verified Google account is required.",
+                });
+              return {
+                data: {
+                  ...session,
+                  activeOrganizationId: tenant.organizationId,
+                },
+              };
+            }
+            if (!(await schoolEmailAllowed(owner.email, env)))
               throw new APIError("FORBIDDEN", {
                 message: "Teacher access is required.",
               });
@@ -297,7 +378,10 @@ export async function getTeacherSession(
 ) {
   if (!authConfigured(env)) return null;
   const session = await createAuth(useStartCookies).api.getSession({ headers });
-  return session && (await schoolEmailAllowed(session.user.email, env))
+  return session &&
+    (hostedMode(env)
+      ? session.user.emailVerified
+      : await schoolEmailAllowed(session.user.email, env))
     ? session
     : null;
 }

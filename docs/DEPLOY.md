@@ -113,8 +113,9 @@ account-specific model and gateway IDs out of committed source if they reveal
 private environment details.
 
 To cap AI generation requests per UTC day, set `QUIZ_AI_DAILY_LIMIT` to a
-positive integer and deploy again. The default `0` means unlimited. In Personal
-mode the counter is per teacher; in School mode it is shared by the active
+positive integer and deploy again. The default `0` means unlimited, except in
+Hosted mode, where it applies a cap of 20 per workspace. In Personal
+mode the counter is per teacher; in School and Hosted modes it is shared by the active
 workspace. The limit resets at midnight UTC. Each accepted generation attempt
 counts, including an attempt that later fails at the provider, because the
 provider may still charge for it. Funkwiz stores only the daily count and scope,

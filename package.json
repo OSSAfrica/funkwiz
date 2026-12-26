@@ -141,7 +141,7 @@
         "description": "Set to false to disable AI quiz generation in this installation."
       },
       "QUIZ_AI_DAILY_LIMIT": {
-        "description": "Maximum AI generation requests per user or workspace per UTC day. Zero means unlimited."
+        "description": "Maximum AI generation requests per user or workspace per UTC day. Zero means unlimited, or 20 per workspace in Hosted mode."
       },
       "QUIZ_AI_MODEL": {
         "description": "Workers AI model ID, or a provider/model ID when AI Gateway is configured. Default: @cf/qwen/qwen3.8-27b."

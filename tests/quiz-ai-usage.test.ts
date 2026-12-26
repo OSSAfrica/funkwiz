@@ -3,6 +3,7 @@ import { beforeAll, beforeEach, expect, test } from "vitest";
 import { applyD1Migrations } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import {
+  HOSTED_DAILY_LIMIT,
   aiUsageToday,
   configuredDailyLimit,
   reserveDailyGeneration,
@@ -54,6 +55,13 @@ test("teachers and workspaces have separate allowances", async () => {
   await reserveDailyGeneration(env.DB, personal, 1, noon);
   expect(await reserveDailyGeneration(env.DB, personal, 1, noon)).toBeNull();
   expect(await reserveDailyGeneration(env.DB, workspace, 1, noon)).toBeTruthy();
+});
+
+test("hosted installations are capped unless the operator sets a limit", () => {
+  expect(configuredDailyLimit(undefined, true)).toBe(HOSTED_DAILY_LIMIT);
+  expect(configuredDailyLimit("0", true)).toBe(HOSTED_DAILY_LIMIT);
+  expect(configuredDailyLimit("50", true)).toBe(50);
+  expect(configuredDailyLimit("0")).toBe(0);
 });
 
 test("malformed limits fail instead of becoming unlimited", () => {

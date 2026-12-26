@@ -9,6 +9,7 @@ import type { Ai as CloudflareAi } from "@cloudflare/workers-types";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { env } from "cloudflare:workers";
+import { hostedMode } from "./auth-policy";
 import { parseQuiz } from "./quiz";
 import {
   generateQuizDraftInputSchema,
@@ -47,7 +48,10 @@ export const generateQuizDraft = createServerFn({ method: "POST" })
         "This AI model needs an AI Gateway. Ask the installation operator to configure it.",
       );
 
-    const dailyLimit = configuredDailyLimit(env.QUIZ_AI_DAILY_LIMIT);
+    const dailyLimit = configuredDailyLimit(
+      env.QUIZ_AI_DAILY_LIMIT,
+      hostedMode(env),
+    );
     const usage = await reserveDailyGeneration(
       env.DB,
       usageScope(scope),
@@ -88,7 +92,7 @@ export const getQuizAiUsage = createServerFn({ method: "GET" }).handler(
     const scope = usageScope(await requireWorkspace(getRequestHeaders()));
     return {
       used: await aiUsageToday(env.DB, scope),
-      limit: configuredDailyLimit(env.QUIZ_AI_DAILY_LIMIT),
+      limit: configuredDailyLimit(env.QUIZ_AI_DAILY_LIMIT, hostedMode(env)),
       scope: scope.type,
     };
   },

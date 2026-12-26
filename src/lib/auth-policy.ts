@@ -17,6 +17,12 @@ export type AuthSettings = EmailProviderSettings &
 export function schoolMode(settings: AuthSettings) {
   return settings.FUNKWIZ_MODE === "school";
 }
+export function hostedMode(settings: AuthSettings) {
+  return settings.FUNKWIZ_MODE === "hosted";
+}
+export function workspaceMode(settings: AuthSettings) {
+  return schoolMode(settings) || hostedMode(settings);
+}
 export function teacherEmail(settings: AuthSettings) {
   return settings.TEACHER_EMAIL?.trim().toLowerCase() ?? "";
 }
@@ -33,12 +39,14 @@ export function googleProvider(settings: AuthSettings) {
     : undefined;
 }
 export function authConfigured(settings: AuthSettings) {
+  const hosted = hostedMode(settings);
   if (
-    !teacherEmail(settings) ||
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(teacherEmail(settings))
+    (!hosted && !teacherEmail(settings)) ||
+    (!hosted && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(teacherEmail(settings)))
   )
     return false;
   if ((settings.BETTER_AUTH_SECRET?.trim().length ?? 0) < 32) return false;
+  if (hosted && !googleProvider(settings)) return false;
   if (settings.FUNKWIZ_LOCAL_CLASSROOM === "true")
     return Boolean(classroomOrigin(settings));
   try {
