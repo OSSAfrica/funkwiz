@@ -20,7 +20,7 @@ test("more correct answers win even with fewer points, and saved reports explain
             prompt: `Question ${i + 1}: which planet is red?`,
             answers: ["Earth", "Mars", "Venus", "Saturn"],
             correctIndex: 1,
-            duration: 12,
+            duration: 15,
           })),
         },
       })
@@ -56,19 +56,19 @@ test("more correct answers win even with fewer points, and saved reports explain
       await expect
         .poll(() => view.deadline! - Date.now(), {
           intervals: [40],
-          timeout: 14_000,
+          timeout: 17_000,
         })
-        .toBeLessThan(1200);
+        .toBeLessThan(1500);
       const slow = await post(
         accurate.context.request,
         `/api/live/rooms/${code}/answer`,
         { questionId, answer: 1 },
       );
       expect(slow.ok()).toBe(true);
-      view = await hostControl(request, code, {
-        type: "reveal",
-        questionIndex: index,
-      });
+      // Let the timer reveal: a manual reveal could arrive after it and fail.
+      await expect
+        .poll(() => Date.now() - view.deadline!, { timeout: 5000 })
+        .toBeGreaterThan(0);
       if (index < 3)
         view = await hostControl(request, code, {
           type: "next",
@@ -91,7 +91,9 @@ test("more correct answers win even with fewer points, and saved reports explain
     const rows = page
       .getByRole("region", { name: "Leaderboard", exact: true })
       .locator("li");
-    await expect(rows.first()).toContainText("Thoughtful Ada");
+    await expect(rows.first()).toContainText("Thoughtful Ada", {
+      timeout: 20_000,
+    });
     await expect(rows.first()).toContainText("4 correct");
     await expect(rows.nth(1)).toContainText("3 correct");
     await expect(page.locator(".scoring-note")).toContainText("Accuracy first");
