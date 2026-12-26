@@ -111,6 +111,7 @@ test("validates imports and requires review before saving", async ({
   await page
     .getByRole("button", { name: "Import questions", exact: true })
     .click();
+  await page.getByRole("tab", { name: "Import JSON", exact: true }).click();
   await page.getByLabel("Your quiz JSON").fill("{");
   await page.getByRole("button", { name: "Review questions" }).click();
   await expect(page.getByRole("alert")).toContainText("JSON could not be read");

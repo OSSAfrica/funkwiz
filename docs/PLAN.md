@@ -19,6 +19,11 @@ colleague’s own draft for editing. See [the workspace guide](WORKSPACES.md).
 ## Implemented
 
 - Quiz authoring, validated JSON imports, examples and account-backed storage.
+- Source-grounded AI quiz drafts from pasted text, common documents,
+  spreadsheets and images via Workers AI or AI Gateway, orchestrated by TanStack
+  AI with schema validation and teacher review before saving.
+- Daily AI request counts per teacher/workspace, with an operator-configurable
+  quota and no source-content retention.
 - Global/per-question timing, three visibility modes, and manual/automatic progression.
 - Live games, QR invitations, reconnects, server timers, answer reveal and reports.
 - Teacher authentication, private-code/email recovery and optional Google sign-in.
@@ -43,7 +48,18 @@ colleague’s own draft for editing. See [the workspace guide](WORKSPACES.md).
   Local dry runs cannot exercise account provisioning, real inbox delivery or
   external social crawlers.
 - Add CSV question imports with the same validation/review flow as JSON.
-- Consider assisted question generation after import/authoring workflows are proven.
+- Pilot the AI draft flow across configured Workers AI and AI Gateway accounts;
+  confirm model availability, output quality and usage behavior in deployed and
+  local environments.
+- Keep the hosted provider layer extensible: consider OpenAI API and Anthropic
+  API models through AI Gateway after the Workers AI pilot, with a model allowlist
+  and per-tenant usage limits. ChatGPT/Claude app subscriptions are not API keys.
+- Pilot uploaded source parsing, image-capable model configuration and source
+  privacy. Add scanned-PDF OCR after choosing an extraction service and privacy
+  model. Video input is out of scope for this plan.
+- Add per-tenant usage limits and hosted operations while preserving the
+  self-hosted deployment path. Enforce quotas in Funkwiz even when a shared
+  Workers AI account pays usage.
 - Update the email-preview/schema tooling when upstream dependencies resolve the
   moderate esbuild, glob and minimatch advisories noted in the publishing guide.
 

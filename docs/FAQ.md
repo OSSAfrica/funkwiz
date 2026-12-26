@@ -54,9 +54,15 @@ Automatic timers continue while the host reconnects. See [troubleshooting](TROUB
 
 ## Can I create a quiz with AI or import a document?
 
-Use the import dialog's JSON example and AI prompt with your topic or document in
-your preferred AI tool. Review the generated answers, then paste/upload JSON.
-The app does not automatically read documents or call an AI service. See [imports](QUIZ_IMPORTS.md).
+The import dialog can generate an editable quiz draft from pasted text or PDF,
+DOCX, XLSX, XLS, CSV, TSV, TXT, Markdown and image files, using the AI provider
+configured by the installation operator. Files are read in the browser and
+selected material is sent to that provider, not stored by Funkwiz. Scanned PDFs
+need selectable text; OCR is not built in. Review all generated questions and
+answers before saving. You can also use the external AI prompt and import its
+JSON response. An operator can set a daily request cap; the counter is per
+teacher in Personal mode and shared by the active workspace in School mode. See
+[imports](QUIZ_IMPORTS.md) and the [deployment guide](DEPLOY.md#ai-quiz-generation).
 
 ## What is practice mode?
 

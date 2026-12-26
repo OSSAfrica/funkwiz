@@ -1,4 +1,5 @@
 import { AiPromptPanel } from "./ai-prompt-panel";
+import { AiQuizGenerator } from "./ai-quiz-generator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useRef, useState } from "react";
 import { ArrowRight, FileJson, Upload } from "lucide-react";
@@ -14,7 +15,7 @@ import { Label } from "@/components/ui/label";
 import { importExample, parseImport, type Quiz } from "@/lib/quiz";
 
 export function ImportDialog({ onReview }: { onReview: (quiz: Quiz) => void }) {
-  const [tab, setTab] = useState("json");
+  const [tab, setTab] = useState("generate");
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const file = useRef<HTMLInputElement>(null);
@@ -24,10 +25,10 @@ export function ImportDialog({ onReview }: { onReview: (quiz: Quiz) => void }) {
         <span className="dialog-icon">
           <FileJson />
         </span>
-        <DialogTitle>More questions. Less typing.</DialogTitle>
+        <DialogTitle>Bring your material. Build a quiz.</DialogTitle>
         <DialogDescription>
-          Paste JSON from your AI tool or upload a file. You’ll review every
-          question before saving.
+          Generate a draft from source text, import quiz JSON, or use an
+          external AI tool. Review every question before saving.
         </DialogDescription>
       </DialogHeader>
       <Tabs
@@ -39,10 +40,13 @@ export function ImportDialog({ onReview }: { onReview: (quiz: Quiz) => void }) {
           className="w-full shrink-0"
           aria-label="Prepare quiz questions"
         >
-          <TabsTrigger value="json" className="flex-1">
+          <TabsTrigger value="json" className="flex-1 text-xs sm:text-sm">
             Import JSON
           </TabsTrigger>
-          <TabsTrigger value="ai" className="flex-1">
+          <TabsTrigger value="generate" className="flex-1 text-xs sm:text-sm">
+            Create with AI
+          </TabsTrigger>
+          <TabsTrigger value="prompt" className="flex-1 text-xs sm:text-sm">
             AI prompt
           </TabsTrigger>
         </TabsList>
@@ -114,7 +118,10 @@ export function ImportDialog({ onReview }: { onReview: (quiz: Quiz) => void }) {
             server
           </p>
         </TabsContent>
-        <TabsContent value="ai" className="dialog-scroll">
+        <TabsContent value="generate" className="dialog-scroll">
+          <AiQuizGenerator onReview={onReview} />
+        </TabsContent>
+        <TabsContent value="prompt" className="dialog-scroll">
           <AiPromptPanel />
         </TabsContent>
       </Tabs>

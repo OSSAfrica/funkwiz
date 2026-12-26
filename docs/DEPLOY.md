@@ -82,6 +82,52 @@ been published (see below). Their complete account-provisioning flow must be
 checked on a real Cloudflare account; a local dry run verifies packaging but does
 not provision.
 
+## AI quiz generation
+
+The Worker includes an `AI` binding and defaults to the Workers AI model
+`@cf/qwen/qwen3.8-27b`. Teachers invoke it only when they choose **Create with
+AI**. Workers AI usage is billed to the Cloudflare account that owns this Worker.
+The AI binding reaches Cloudflare even during local development, so local AI calls
+can also incur usage charges. See [Workers AI pricing and local usage](https://developers.cloudflare.com/workers-ai/platform/pricing/)
+and [Workers AI data use](https://developers.cloudflare.com/workers-ai/platform/data-usage/).
+
+To use an upstream model through AI Gateway BYOK:
+
+1. Create or select an AI Gateway in the same Cloudflare account.
+2. Add the upstream provider key in the gateway's **Provider Keys** settings,
+   using the `default` alias. Do not put this provider key in Funkwiz variables,
+   source code or quiz data.
+3. Set `QUIZ_AI_MODEL` to the model's provider/catalog ID, such as
+   `openai/<model-id>` or `anthropic/<model-id>`.
+4. Set `QUIZ_AI_GATEWAY_ID` to the gateway ID (the default gateway ID is
+   `default`) and deploy the Worker again.
+
+With BYOK, the upstream AI provider bills the operator's provider account. The
+provider key stays in Cloudflare AI Gateway; rotate or remove it there. The app
+shows a configuration error when an upstream model has no gateway configured.
+See [Cloudflare AI Gateway BYOK](https://developers.cloudflare.com/ai-gateway/configuration/bring-your-own-keys/).
+
+To disable AI generation on a self-hosted installation, set
+`QUIZ_AI_ENABLED` to `false` in the Worker's variables and deploy again. Keep
+account-specific model and gateway IDs out of committed source if they reveal
+private environment details.
+
+To cap AI generation requests per UTC day, set `QUIZ_AI_DAILY_LIMIT` to a
+positive integer and deploy again. The default `0` means unlimited. In Personal
+mode the counter is per teacher; in School mode it is shared by the active
+workspace. The limit resets at midnight UTC. Each accepted generation attempt
+counts, including an attempt that later fails at the provider, because the
+provider may still charge for it. Funkwiz stores only the daily count and scope,
+not source text, images, model prompts or generated answers. This is one operator
+setting for the installation; hosted SaaS plan-specific limits still need a
+plan/entitlement layer.
+
+Source images require a vision-capable configured model. The default
+`@cf/qwen/qwen3.8-27b` model supports images; confirm the capabilities of any
+replacement model before enabling image-based quiz generation. Document text is
+extracted in the teacher's browser, and scanned PDFs without selectable text are
+not OCR'd.
+
 ## Optional School mode
 
 The **School / organization** button preselects School mode. After first

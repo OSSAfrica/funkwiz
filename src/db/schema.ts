@@ -1,6 +1,7 @@
 import {
   index,
   integer,
+  primaryKey,
   sqliteTable,
   text,
   uniqueIndex,
@@ -81,6 +82,17 @@ export const rateLimit = sqliteTable("rate_limit", {
   count: integer("count").notNull(),
   lastRequest: integer("last_request").notNull(),
 });
+export const quizAiUsage = sqliteTable(
+  "quiz_ai_usage",
+  {
+    scopeType: text("scope_type", { enum: ["user", "workspace"] }).notNull(),
+    scopeId: text("scope_id").notNull(),
+    dayKey: text("day_key").notNull(),
+    generationCount: integer("generation_count").notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.scopeType, table.scopeId] })],
+);
 export const quiz = sqliteTable(
   "quiz",
   {

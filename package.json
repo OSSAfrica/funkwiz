@@ -55,6 +55,10 @@
     "@react-email/ui": "^6.11.6",
     "@react-pdf/renderer": "^4.9.0",
     "@tailwindcss/vite": "^4.1.18",
+    "@tanstack/ai": "^1.15.0",
+    "@tanstack/ai-anthropic": "^1.4.1",
+    "@tanstack/ai-cloudflare": "^1.4.0",
+    "@tanstack/ai-openai": "^1.5.0",
     "@tanstack/react-devtools": "0.10.14",
     "@tanstack/react-router": "1.170.46",
     "@tanstack/react-router-devtools": "1.167.2",
@@ -64,19 +68,24 @@
     "clsx": "^2.1.1",
     "dayjs": "^1.11.23",
     "drizzle-orm": "^0.45.4",
+    "jszip": "^3.10.2",
     "lucide-react": "^1.66.0",
+    "mammoth": "^1.13.1",
     "nodemailer": "^10.3.1",
+    "pdfjs-dist": "^6.5.438",
     "qrcode.react": "^4.2.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "tailwind-merge": "^3.7.0",
     "tailwindcss": "^4.1.18",
     "tw-animate-css": "^1.4.0",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.26.0",
     "@cloudflare/vitest-plugin": "^1.4.12",
+    "@cloudflare/workers-types": "^5.20261023.1",
     "@playwright/test": "^1.64.1",
     "@tanstack/devtools-vite": "0.8.6",
     "@tanstack/router-cli": "^1.132.0",
@@ -112,7 +121,8 @@
     "products": [
       "Workers",
       "D1",
-      "Durable Objects"
+      "Durable Objects",
+      "Workers AI"
     ],
     "bindings": {
       "DB": {
@@ -123,6 +133,21 @@
       },
       "LIVE_JOIN_LIMITER": {
         "description": "Limits attempts to guess student game codes."
+      },
+      "AI": {
+        "description": "Runs quiz generation only when a teacher requests it. Workers AI usage is billed to this installation's Cloudflare account."
+      },
+      "QUIZ_AI_ENABLED": {
+        "description": "Set to false to disable AI quiz generation in this installation."
+      },
+      "QUIZ_AI_DAILY_LIMIT": {
+        "description": "Maximum AI generation requests per user or workspace per UTC day. Zero means unlimited."
+      },
+      "QUIZ_AI_MODEL": {
+        "description": "Workers AI model ID, or a provider/model ID when AI Gateway is configured. Default: @cf/qwen/qwen3.8-27b."
+      },
+      "QUIZ_AI_GATEWAY_ID": {
+        "description": "Optional AI Gateway ID for BYOK provider routing. Store provider keys in the Cloudflare AI Gateway, not in Funkwiz variables."
       },
       "BETTER_AUTH_URL": {
         "description": "Your final HTTPS app origin, e.g. https://funkwiz.YOUR-SUBDOMAIN.workers.dev (no trailing path). Update this when changing domains."
