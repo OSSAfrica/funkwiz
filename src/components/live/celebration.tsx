@@ -145,26 +145,36 @@ export function Podium({
             >
               {tied.length ? (
                 <>
-                  <div className="podium-medal">
-                    {rank === 1 ? (
-                      <Crown aria-hidden="true" />
-                    ) : (
-                      <Trophy aria-hidden="true" />
-                    )}
+                  <div className="podium-faces">
+                    {tied.slice(0, 3).map((player) => (
+                      <PersonAvatar
+                        key={player.id}
+                        className="podium-face"
+                        seed={player.nickname}
+                        size={rank === 1 ? 176 : 132}
+                      />
+                    ))}
+                    <span className="podium-medal">
+                      {rank === 1 ? (
+                        <Crown aria-hidden="true" />
+                      ) : (
+                        <Trophy aria-hidden="true" />
+                      )}
+                    </span>
                   </div>
                   <div className="podium-names">
                     {tied.slice(0, 3).map((player) => (
-                      <strong key={player.id}>
-                        <PersonAvatar seed={player.nickname} size={30} />{" "}
-                        {player.nickname}
-                      </strong>
+                      <strong key={player.id}>{player.nickname}</strong>
                     ))}
                     {tied.length > 3 && (
                       <details>
                         <summary>+{tied.length - 3} share this rank</summary>
                         <ul>
                           {tied.slice(3).map((player) => (
-                            <li key={player.id}>{player.nickname}</li>
+                            <li key={player.id}>
+                              <PersonAvatar seed={player.nickname} size={22} />
+                              {player.nickname}
+                            </li>
                           ))}
                         </ul>
                       </details>

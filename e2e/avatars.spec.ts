@@ -41,8 +41,13 @@ test("students get the same drawn avatar on every screen without contacting an a
     });
     await hostControl(request, code, { type: "start" });
     await hostControl(request, code, { type: "end" });
+    for (const place of [".place-1 .podium-face", ".live-leaderboard li"]) {
+      const placed = page.locator(place).locator("svg").first();
+      await expect(placed).toBeVisible();
+      expect(await shapes(placed)).toEqual(drawn);
+    }
     await expect(
-      page.locator(".live-leaderboard [data-avatar=generated] svg"),
+      student.page.locator(".live-leaderboard li [data-avatar] svg"),
     ).toBeVisible();
     await page.screenshot({
       path: `.playwright/avatars-results-${info.project.name}.png`,

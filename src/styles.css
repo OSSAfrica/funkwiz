@@ -3924,23 +3924,52 @@ html[data-theme="dark"] .review-answer-list > .review-incorrect-answer {
     transform: translateY(0) scale(1);
   }
 }
-.podium-medal {
-  width: 58px;
-  height: 58px;
+.podium-faces {
+  --medal: #e7e0f5;
+  position: relative;
+  display: flex;
+  justify-content: center;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 32px;
+}
+.place-1 .podium-faces {
+  --medal: #f9dc80;
+}
+.place-3 .podium-faces {
+  --medal: #f3b394;
+}
+.podium-face {
+  flex-shrink: 1;
+  min-width: 0;
+  height: auto !important;
+  aspect-ratio: 1;
   border-radius: 50%;
-  background: #e7e0f5;
-  color: #153f35;
+  box-shadow: 0 0 0 5px var(--medal);
+}
+.podium-face svg {
+  width: 100%;
+  height: 100%;
+}
+.podium-face + .podium-face {
+  margin-left: -24px;
+}
+.podium-medal {
+  position: absolute;
+  bottom: -26px;
+  left: 50%;
+  translate: -50% 0;
   display: grid;
   place-items: center;
-  margin: 0 auto 12px;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--medal);
+  color: #153f35;
 }
-.place-1 .podium-medal {
-  background: #f9dc80;
-  width: 72px;
-  height: 72px;
-}
-.place-3 .podium-medal {
-  background: #f3b394;
+.podium-medal svg {
+  width: 23px;
+  height: 23px;
 }
 .podium-names {
   display: flex;
@@ -3949,11 +3978,11 @@ html[data-theme="dark"] .review-answer-list > .review-incorrect-answer {
   font: 500 clamp(17px, 2.4vw, 26px)/1.2 var(--font-display);
   overflow-wrap: anywhere;
 }
-.podium-names strong {
-  display: inline-flex;
+.podium-names details li {
+  display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
 }
 .podium-names details {
   font: 600 12px/1.5 var(--font-sans);
@@ -4052,12 +4081,16 @@ html[data-theme="dark"] .review-answer-list > .review-incorrect-answer {
     gap: 8px;
   }
   .podium-medal {
-    width: 42px;
-    height: 42px;
+    bottom: -18px;
+    width: 28px;
+    height: 28px;
   }
-  .place-1 .podium-medal {
-    width: 52px;
-    height: 52px;
+  .podium-medal svg {
+    width: 16px;
+    height: 16px;
+  }
+  .podium-faces {
+    margin-bottom: 24px;
   }
   .podium-points {
     font-size: 11px;
