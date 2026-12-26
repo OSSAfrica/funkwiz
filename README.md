@@ -126,7 +126,7 @@ bun run db:migrate:local
 bun run dev
 ```
 
-Open http://127.0.0.1:3000/login. In your own terminal, run `bun run setup:code`,
+Open http://127.0.0.1:3001/login. In your own terminal, run `bun run setup:code`,
 then choose **Set up teacher account** and enter your configured email, a password
 and that private setup code. Keep the code in a password manager; it also enables
 password recovery. Never share it with players.

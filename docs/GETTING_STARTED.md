@@ -49,7 +49,7 @@ instead. Existing configuration is preserved; see [workspace mode selection](WOR
 
 ## Create the first teacher account
 
-1. Open http://127.0.0.1:3000/login.
+1. Open http://127.0.0.1:3001/login.
 2. In a second terminal in the repository, run `bun run setup:code`.
 3. Choose **Set up teacher account** and enter your name, configured email,
    password and private setup code.

@@ -14,7 +14,7 @@ if (existsSync(".dev.vars")) {
     process.exitCode = 1;
   } else {
     const content = [
-      "BETTER_AUTH_URL=http://127.0.0.1:3000",
+      "BETTER_AUTH_URL=http://127.0.0.1:3001",
       `BETTER_AUTH_SECRET=${randomBytes(32).toString("base64url")}`,
       `TEACHER_EMAIL=${email}`,
       `TEACHER_SETUP_TOKEN=${randomBytes(32).toString("base64url")}`,
