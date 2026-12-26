@@ -1,3 +1,4 @@
+import { PersonAvatar } from "@/components/person-avatar";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Crown, Sparkles, Trophy } from "lucide-react";
 import type { RoomView } from "@/lib/live/protocol";
@@ -153,7 +154,10 @@ export function Podium({
                   </div>
                   <div className="podium-names">
                     {tied.slice(0, 3).map((player) => (
-                      <strong key={player.id}>{player.nickname}</strong>
+                      <strong key={player.id}>
+                        <PersonAvatar seed={player.nickname} size={30} />{" "}
+                        {player.nickname}
+                      </strong>
                     ))}
                     {tied.length > 3 && (
                       <details>

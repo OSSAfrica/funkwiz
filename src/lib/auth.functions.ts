@@ -5,6 +5,7 @@ import { getRequestHeaders } from "@tanstack/react-start/server";
 import { env } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
 import { account, user } from "@/db/schema";
+import { ownPhoto } from "./avatar";
 import {
   authConfigured,
   googleProvider,
@@ -29,6 +30,7 @@ export const getTeacher = createServerFn({ method: "GET" }).handler(
           id: session.user.id,
           name: session.user.name,
           email: session.user.email,
+          photo: ownPhoto(session.user.image),
         }
       : null;
   },

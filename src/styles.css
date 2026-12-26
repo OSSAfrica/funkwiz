@@ -225,16 +225,6 @@
   margin-top: 30px;
   padding: 22px 0;
 }
-.teacher-avatar {
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  width: 34px;
-  height: 34px;
-  background: #f8d6b3;
-  color: #584132;
-  font-weight: 800;
-}
 .teacher-profile strong {
   display: block;
   font-size: 11px;
@@ -2679,13 +2669,6 @@ button.teacher-profile {
   padding: 25px 15px 30px;
 }
 .student-avatar {
-  width: 102px;
-  height: 102px;
-  display: grid;
-  place-items: center;
-  background: var(--surface-peach, #f7d67a);
-  color: var(--ink-accent, #77602d);
-  border-radius: 32px;
   margin: 0 auto 27px;
   transform: rotate(-6deg);
 }
@@ -2724,6 +2707,9 @@ button.teacher-profile {
   margin: 0 auto;
 }
 .student-lobby-roster > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   background: var(--surface, #fffdf6);
   border: 1px solid var(--line, #dfe3d4);
   border-radius: 9px;
@@ -3456,11 +3442,6 @@ html[data-theme="dark"] .review-answer-list > .review-incorrect-answer {
   .student-lobby {
     padding-top: 15px;
   }
-  .student-avatar {
-    width: 84px;
-    height: 84px;
-    border-radius: 27px;
-  }
   .student-lobby h1 {
     font-size: 43px;
   }
@@ -3967,6 +3948,12 @@ html[data-theme="dark"] .review-answer-list > .review-incorrect-answer {
   gap: 4px;
   font: 500 clamp(17px, 2.4vw, 26px)/1.2 var(--font-display);
   overflow-wrap: anywhere;
+}
+.podium-names strong {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
 .podium-names details {
   font: 600 12px/1.5 var(--font-sans);

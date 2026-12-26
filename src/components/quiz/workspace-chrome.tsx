@@ -1,3 +1,4 @@
+import { PersonAvatar } from "@/components/person-avatar";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -14,7 +15,7 @@ import { HeroArt } from "./quiz-art";
 type SidebarProps = {
   count: number;
   workspaceName?: string;
-  teacher: { name: string };
+  teacher: { id: string; name: string; photo: string | null };
   onAccount: () => void;
   onCreate: () => void;
   onImport: () => void;
@@ -90,9 +91,7 @@ export function WorkspaceSidebar({
           onClick={onAccount}
           aria-label="Open teacher account"
         >
-          <span className="teacher-avatar">
-            {teacher.name.charAt(0).toUpperCase()}
-          </span>
+          <PersonAvatar seed={teacher.id} photo={teacher.photo} size={34} />
           <div>
             <strong>{teacher.name}</strong>
             <span>{workspaceName ?? "Your private teacher space"}</span>

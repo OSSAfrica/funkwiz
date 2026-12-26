@@ -1,12 +1,6 @@
+import { PersonAvatar } from "@/components/person-avatar";
 import { useRef, useState } from "react";
-import {
-  KeyRound,
-  LoaderCircle,
-  LogOut,
-  Mail,
-  Settings2,
-  UserRound,
-} from "lucide-react";
+import { KeyRound, LoaderCircle, LogOut, Mail, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -34,7 +28,7 @@ export function AccountMenu({
   canManageEmail,
   onSettings,
 }: {
-  teacher: { name: string; email: string };
+  teacher: { id: string; name: string; email: string; photo: string | null };
   hasPassword: boolean;
   canManageEmail: boolean;
   onSettings: (section: AccountSection) => void;
@@ -76,7 +70,7 @@ export function AccountMenu({
             aria-label="Teacher account"
             title="Teacher account"
           >
-            <UserRound aria-hidden="true" />
+            <PersonAvatar seed={teacher.id} photo={teacher.photo} size={28} />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent
