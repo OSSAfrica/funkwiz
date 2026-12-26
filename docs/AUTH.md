@@ -23,7 +23,7 @@ random authentication secret and teacher setup token without printing either.
 The file has private permissions and is ignored by Git. Existing configuration
 is preserved. Use `.dev.vars.example` as a reference for manual configuration.
 
-Visit http://127.0.0.1:3001/login. Select **Set up teacher account**, enter the
+Visit http://127.0.0.1:3000/login. Select **Set up teacher account**, enter the
 configured email and your own password, and enter the private setup code. To read
 the code in your own terminal, run:
 
@@ -50,7 +50,7 @@ All configuration is server-side. Do not use `VITE_` variables for these values.
 | Variable                                | Purpose                                                                        |
 | --------------------------------------- | ------------------------------------------------------------------------------ |
 | `FUNKWIZ_MODE`                          | `personal` (default), `school` (invite-only team), or hosted SaaS `hosted`     |
-| `BETTER_AUTH_URL`                       | Exact app origin, such as `http://127.0.0.1:3001` locally                      |
+| `BETTER_AUTH_URL`                       | Exact app origin, such as `http://127.0.0.1:3000` locally                      |
 | `BETTER_AUTH_SECRET`                    | Random secret of at least 32 characters                                        |
 | `TEACHER_EMAIL`                         | Personal teacher address; bootstrap/operator address in School mode            |
 | `TEACHER_SETUP_TOKEN`                   | Private token of at least 32 characters for registration and password recovery |
@@ -82,7 +82,7 @@ unavailable provider.
 Create a Google OAuth web application and register the callback URL:
 
 ```text
-http://127.0.0.1:3001/api/auth/callback/google
+http://127.0.0.1:3000/api/auth/callback/google
 https://YOUR_APP_ORIGIN/api/auth/callback/google
 ```
 

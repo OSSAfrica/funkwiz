@@ -25,7 +25,7 @@ Run these from the repository root. `package.json` is the command source of trut
 | `bun run setup:local you@example.com`    | Create local configuration only if absent                                    |
 | `bun run setup:code`                     | Print the local private setup code in your own terminal                      |
 | `bun run setup:code --production`        | Print the ignored private-production setup code; never put it in logs/issues |
-| `bun run dev`                            | Development server on port 3001                                              |
+| `bun run dev`                            | Development server on port 3000                                              |
 | `bun run format`                         | Format supported project files with Oxfmt                                    |
 | `bun run screenshots`                    | Capture the documented feature gallery with fictional local data             |
 | `bun run format:check`                   | Check formatting without changing files; also runs in CI                     |
