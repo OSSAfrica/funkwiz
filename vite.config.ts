@@ -8,7 +8,13 @@ import tailwindcss from "@tailwindcss/vite";
 import { cloudflare } from "@cloudflare/vite-plugin";
 
 const config = defineConfig(({ mode }) => ({
-  ...(mode === "private" ? { build: { outDir: ".deploy/dist" } } : {}),
+  ...(mode === "private"
+    ? {
+        build: {
+          outDir: `${process.env.FUNKWIZ_DEPLOY_DIR ?? ".deploy"}/dist`,
+        },
+      }
+    : {}),
   ...(mode === "classroom" ? { build: { outDir: ".classroom/dist" } } : {}),
   // Concurrent dev/test servers must not overwrite each other's React chunks.
   cacheDir: `node_modules/.vite/${mode}`,
@@ -38,7 +44,11 @@ const config = defineConfig(({ mode }) => ({
     devtools(),
     cloudflare({
       viteEnvironment: { name: "ssr" },
-      ...(mode === "private" ? { configPath: "./.deploy/wrangler.json" } : {}),
+      ...(mode === "private"
+        ? {
+            configPath: `./${process.env.FUNKWIZ_DEPLOY_DIR ?? ".deploy"}/wrangler.json`,
+          }
+        : {}),
       ...(mode === "classroom"
         ? { configPath: "./.classroom/wrangler.json" }
         : {}),

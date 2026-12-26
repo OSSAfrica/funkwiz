@@ -5,17 +5,21 @@ import { isPrivateSettingValue } from "./lib/private-values";
 
 const production = process.argv.includes("--private");
 const classroom = process.argv.includes("--classroom");
+const deployDir = (process.env.FUNKWIZ_DEPLOY_DIR ?? ".deploy").replace(
+  /\/$/,
+  "",
+);
 const directory = classroom
   ? ".classroom/dist/client"
   : production
-    ? ".deploy/dist/client"
+    ? `${deployDir}/dist/client`
     : "dist/client";
 if (!existsSync(directory))
   throw new Error("Build the intended public or private target first.");
 const config = classroom
   ? JSON.parse(readFileSync(".classroom/settings.json", "utf8"))
   : production
-    ? JSON.parse(readFileSync(".deploy/secrets.json", "utf8"))
+    ? JSON.parse(readFileSync(`${deployDir}/secrets.json`, "utf8"))
     : existsSync(".dev.vars")
       ? parseEnv(readFileSync(".dev.vars", "utf8"))
       : {};
@@ -30,7 +34,7 @@ const privateValues = [
   isPrivateSettingValue(key, config[key]) ? [config[key] as string] : [],
 );
 if (production) {
-  const target = JSON.parse(readFileSync(".deploy/target.json", "utf8"));
+  const target = JSON.parse(readFileSync(`${deployDir}/target.json`, "utf8"));
   privateValues.push(target.accountId, target.databaseId);
 }
 function check(directory: string) {

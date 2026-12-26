@@ -3,6 +3,7 @@ export type DeploymentConfig = {
   account_id?: string;
   vars?: Record<string, unknown>;
   d1_databases?: { binding: string; database_id?: string }[];
+  routes?: { pattern: string; custom_domain?: boolean }[];
 };
 
 /** Refuse stale/wrong-target builds before invoking any remote command. */
@@ -40,5 +41,15 @@ export function assertDeploymentTarget(
   if (/^0{8}-0{4}-0{4}-0{4}-0{12}$/.test(actual.database_id))
     throw new Error(
       "The D1 binding still has a template ID. Configure a real database before deploying.",
+    );
+  const sourceDomains = (source.routes ?? []).filter(
+    (route) => route.custom_domain,
+  );
+  const builtDomains = (built.routes ?? []).filter(
+    (route) => route.custom_domain,
+  );
+  if (JSON.stringify(sourceDomains) !== JSON.stringify(builtDomains))
+    throw new Error(
+      "Deployment domain does not match this build. Rebuild using the intended target; no remote changes were made.",
     );
 }
