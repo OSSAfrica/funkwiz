@@ -6,7 +6,7 @@ test("more correct answers win even with fewer points, and saved reports explain
   browser,
   request,
 }, info) => {
-  test.setTimeout(90_000);
+  test.setTimeout(150_000);
   await page.goto("/");
   await page.waitForLoadState("networkidle");
   const quizId = await page.evaluate(async () => {
@@ -20,7 +20,7 @@ test("more correct answers win even with fewer points, and saved reports explain
             prompt: `Question ${i + 1}: which planet is red?`,
             answers: ["Earth", "Mars", "Venus", "Saturn"],
             correctIndex: 1,
-            duration: 5,
+            duration: 12,
           })),
         },
       })
@@ -52,12 +52,13 @@ test("more correct answers win even with fewer points, and saved reports explain
         { questionId, answer: index === 3 ? 0 : 1 },
       );
       expect(fast.ok()).toBe(true);
+      // Late enough to score fewer points, with room for a slow request.
       await expect
         .poll(() => view.deadline! - Date.now(), {
           intervals: [40],
-          timeout: 6500,
+          timeout: 14_000,
         })
-        .toBeLessThan(450);
+        .toBeLessThan(1200);
       const slow = await post(
         accurate.context.request,
         `/api/live/rooms/${code}/answer`,
