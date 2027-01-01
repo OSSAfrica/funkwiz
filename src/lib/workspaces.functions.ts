@@ -187,7 +187,7 @@ export const getWorkspaceManagement = createServerFn({ method: "GET" }).handler(
           actor: user.name,
         })
         .from(workspaceAudit)
-        .innerJoin(user, eq(workspaceAudit.actorId, user.id))
+        .leftJoin(user, eq(workspaceAudit.actorId, user.id))
         .where(eq(workspaceAudit.workspaceId, scope.workspaceId))
         .orderBy(desc(workspaceAudit.createdAt))
         .limit(30),

@@ -124,6 +124,19 @@ secrets; never expose them through `VITE_` variables.
 - Each address receives at most five confirmation or recovery emails an hour.
 - Setup codes are not used.
 
+### Deleting a hosted account
+
+Teachers can delete their own account under **Account settings** in Hosted mode.
+It needs a sign-in from the past hour and their typed email address.
+
+- Drafts, sign-in methods, sessions and any workspace only they belong to are deleted.
+- Shared quizzes and finished reports in other people's workspaces pass to the
+  longest-standing owner there. Activity entries stay, shown as "Deleted account".
+- It is refused while they have an open game, or are the only owner of a
+  workspace with other members.
+
+Database backups made earlier still contain the account until they expire.
+
 ## Passwords and sessions
 
 - Passwords must contain 12–128 characters. Hashing and verification use Better

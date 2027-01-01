@@ -42,6 +42,7 @@ export function useAccountControls(
         hasPassword={account.hasPassword}
         passwordAuthEnabled={account.passwordAuthEnabled}
         emailSettings={account.emailSettings}
+        canDelete={account.canDelete}
       />
     ),
   };

@@ -231,9 +231,10 @@ export const workspaceAudit = sqliteTable("workspace_audit", {
   workspaceId: text("workspace_id")
     .notNull()
     .references(() => organization.id, { onDelete: "cascade" }),
-  actorId: text("actor_id")
-    .notNull()
-    .references(() => user.id),
+  // Null once the person has deleted their account.
+  actorId: text("actor_id").references(() => user.id, {
+    onDelete: "set null",
+  }),
   action: text("action").notNull(),
   subjectId: text("subject_id"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),

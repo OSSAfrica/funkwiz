@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { createHmac, randomInt } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
@@ -188,5 +189,78 @@ test("a signed-in teacher can accept a workspace invitation", async ({
   } finally {
     await owner.context.close();
     await guest.context.close();
+  }
+});
+
+test("a teacher deletes their account and can no longer sign in", async ({
+  browser,
+}) => {
+  const { context, page } = await visitor(browser, 390);
+  const email = "leaving@example.test";
+  try {
+    await createTeacher(page, "Leaving Teacher", email);
+    await signIn(page, email);
+    await expect(library(page)).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    const dialog = page.getByRole("dialog");
+    const openDeletion = async () => {
+      await page.getByRole("button", { name: "Teacher account" }).click();
+      await page.getByRole("menuitem", { name: "Account settings" }).click();
+      await dialog.getByRole("button", { name: "Delete my account…" }).click();
+    };
+    await openDeletion();
+    const field = dialog.getByLabel(`Type ${email} to confirm`);
+    const confirmDelete = dialog.getByRole("button", {
+      name: "Delete my account forever",
+    });
+    await field.fill("someone@example.test");
+    await confirmDelete.click();
+    await expect(dialog.getByText(/doesn’t match/)).toBeVisible();
+    await page.screenshot({ path: "test-results/hosted-delete.png" });
+
+    // An old sign-in, such as an unattended computer, must not be enough.
+    const age = (hours: number) =>
+      execFileSync(
+        "bunx",
+        [
+          "wrangler",
+          "d1",
+          "execute",
+          "DB",
+          "--local",
+          "--config",
+          "e2e/worker/hosted.jsonc",
+          "--persist-to",
+          ".wrangler/e2e-hosted-state",
+          "--command",
+          `UPDATE session SET created_at = ${Date.now() - hours * 3_600_000} WHERE user_id = (SELECT id FROM user WHERE email = '${email}')`,
+        ],
+        {
+          stdio: "pipe",
+          env: {
+            ...process.env,
+            WRANGLER_LOG_PATH: "/tmp/funkwiz-hosted-seed.log",
+          },
+        },
+      );
+    age(2);
+    await field.fill(email);
+    await confirmDelete.click();
+    await expect(
+      dialog.getByRole("button", { name: "Sign in again" }),
+    ).toBeVisible();
+    await dialog.getByRole("button", { name: "Keep my account" }).click();
+    await dialog.getByRole("button", { name: "Delete my account…" }).click();
+    age(0);
+    await field.fill(email);
+    await confirmDelete.click();
+    await expect(page).toHaveURL(/\/login/);
+    await open(page, "/");
+    await expect(page).toHaveURL(/\/login/);
+    await signIn(page, email);
+    await expect(page.getByRole("alert")).not.toBeEmpty();
+    await expect(page).toHaveURL(/\/login/);
+  } finally {
+    await context.close();
   }
 });

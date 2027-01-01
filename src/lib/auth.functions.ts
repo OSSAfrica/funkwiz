@@ -4,6 +4,12 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { env } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
+import { z } from "zod";
+import {
+  deleteTeacher,
+  deletionBlock,
+  type DeletionBlock,
+} from "./account-deletion.server";
 import { account, user } from "@/db/schema";
 import { ownPhoto } from "./avatar";
 import {
@@ -89,9 +95,41 @@ export const getPasswordStatus = createServerFn({ method: "GET" }).handler(
           account.provider === "credential" && Boolean(account.password),
       ),
       passwordAuthEnabled: passwordAuthEnabled(env),
+      // Elsewhere the installation owner manages people and data directly.
+      canDelete: hostedMode(env),
     };
   },
 );
+const DELETION_SIGN_IN_AGE = 60 * 60_000;
+export const deleteAccount = createServerFn({ method: "POST" })
+  .validator((value: unknown) =>
+    z.object({ email: z.string().max(254) }).parse(value),
+  )
+  .handler(
+    async ({
+      data,
+    }): Promise<
+      | { status: "deleted" | "sign-in-again" | "wrong-email" }
+      | ({ status: "blocked" } & DeletionBlock)
+    > => {
+      if (!hostedMode(env))
+        throw new Error("Accounts are managed by the installation owner.");
+      const session = await getTeacherSession(getRequestHeaders());
+      if (!session) return { status: "sign-in-again" };
+      // A recent sign-in protects an unattended browser for every provider.
+      if (
+        Date.now() - new Date(session.session.createdAt).getTime() >
+        DELETION_SIGN_IN_AGE
+      )
+        return { status: "sign-in-again" };
+      if (data.email.trim().toLowerCase() !== session.user.email.toLowerCase())
+        return { status: "wrong-email" };
+      const block = await deletionBlock(env.DB, session.user.id);
+      if (block) return { status: "blocked", ...block };
+      await deleteTeacher(env.DB, session.user.id);
+      return { status: "deleted" };
+    },
+  );
 export const addPassword = createServerFn({ method: "POST" })
   .validator((value: unknown) => {
     if (
