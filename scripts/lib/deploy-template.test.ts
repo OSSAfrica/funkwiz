@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import {
   configureDeploymentTemplate,
   deploymentMode,
+  emailBinding,
   variablesWithoutSecrets,
 } from "./deploy-template";
 const wrangler = readFileSync("wrangler.jsonc", "utf8");
@@ -76,4 +77,11 @@ test("private secrets cannot be shadowed by a template mode default", () => {
     variablesWithoutSecrets(undefined, { FUNKWIZ_MODE: "school" }),
     undefined,
   );
+});
+test("the email binding is added only when Cloudflare Email is selected", () => {
+  assert.deepEqual(emailBinding({ AUTH_EMAIL_PROVIDER: "cloudflare" }), {
+    send_email: [{ name: "EMAIL" }],
+  });
+  assert.deepEqual(emailBinding({ AUTH_EMAIL_PROVIDER: "resend" }), {});
+  assert.deepEqual(emailBinding({}), {});
 });

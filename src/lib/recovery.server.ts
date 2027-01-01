@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { waitUntil } from "cloudflare:workers";
 import {
   createAuthEndpoint,
   formCsrfMiddleware,
@@ -8,6 +9,7 @@ import { z } from "zod";
 import {
   isTeacher,
   hostedMode,
+  passwordAuthEnabled,
   teacherEmail,
   resetEmailConfigured,
   type AuthSettings,
@@ -30,9 +32,12 @@ export function teacherRecovery(settings: AuthSettings) {
           body: z.object({ email: z.email().max(254) }),
         },
         async (ctx) => {
-          if (hostedMode(settings))
+          const hosted = hostedMode(settings);
+          if (!passwordAuthEnabled(settings))
             return Response.json(
-              { message: "Hosted accounts currently use Google sign-in." },
+              {
+                message: "Password sign-in is not available on this service.",
+              },
               { status: 403 },
             );
           const provider = await selectedEmailProvider(settings);
@@ -45,7 +50,7 @@ export function teacherRecovery(settings: AuthSettings) {
               { status: 503 },
             );
           const accepted = () => ctx.json({ status: true });
-          if (!(await schoolEmailAllowed(ctx.body.email, settings)))
+          if (!hosted && !(await schoolEmailAllowed(ctx.body.email, settings)))
             return accepted();
           const owner = await ctx.context.internalAdapter.findUserByEmail(
             ctx.body.email.trim().toLowerCase(),
@@ -59,14 +64,24 @@ export function teacherRecovery(settings: AuthSettings) {
           });
           const callback = `${new URL(settings.BETTER_AUTH_URL!).origin}/reset-password`;
           const url = `${callback}?token=${token}`;
-          try {
-            await sendResetEmail(
-              settings,
-              owner.user.email,
-              url,
-              token,
-              provider,
+          const delivery = sendResetEmail(
+            settings,
+            owner.user.email,
+            url,
+            token,
+            provider,
+          );
+          if (hosted) {
+            // Waiting or reporting a failure would reveal who has an account.
+            waitUntil(
+              delivery.catch(() =>
+                console.warn("Funkwiz reset email could not be delivered."),
+              ),
             );
+            return accepted();
+          }
+          try {
+            await delivery;
           } catch {
             return Response.json(
               {
@@ -94,7 +109,7 @@ export function teacherRecovery(settings: AuthSettings) {
         async (ctx) => {
           if (hostedMode(settings))
             return Response.json(
-              { message: "Hosted accounts currently use Google sign-in." },
+              { message: "Setup codes are not used on this service." },
               { status: 403 },
             );
           const valid = setupCodeMatches(

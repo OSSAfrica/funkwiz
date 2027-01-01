@@ -81,7 +81,7 @@ const sections = [
       ],
       [
         "Can AI help me create a quiz?",
-        "Yes. The import dialog provides a JSON example and a prompt to use with an AI tool and your topic or document. Paste or upload the generated JSON, review every question and correct answer, then save. The app does not automatically read documents or call an AI service.",
+        "Yes. Where AI drafting is available, paste your material or add images in the import dialog and Funkwiz drafts the questions. You can also copy the prompt there into another AI tool, then paste or upload the JSON it returns. Review every question and correct answer before you save.",
       ],
       [
         "What is the difference between practice and a live game?",

@@ -578,7 +578,7 @@ function WorkspaceManager({
               </p>
               {data.audit.map((event) => (
                 <div className="rounded-xl border p-3 text-sm" key={event.id}>
-                  <strong>{event.actor}</strong>
+                  <strong>{event.actor ?? "Deleted account"}</strong>
                   <span>
                     {" "}
                     · {event.action.replaceAll(".", " ").replaceAll("-", " ")}

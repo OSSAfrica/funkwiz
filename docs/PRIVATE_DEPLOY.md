@@ -94,27 +94,44 @@ Google and email remain optional and require separate configuration.
 ## Enable hosted SaaS signup
 
 The public `funkwiz.ossafrica.org` deployment starts in owner-only Personal mode.
-To enable hosted signup, create a Google OAuth web client with this authorized
-redirect URI:
+To enable hosted signup, create a Google OAuth web client and a GitHub OAuth app
+with these redirect URIs:
 
 ```text
 https://funkwiz.ossafrica.org/api/auth/callback/google
+https://funkwiz.ossafrica.org/api/auth/callback/github
 ```
 
-Add `FUNKWIZ_MODE`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET` to the
-ignored `.deploy/official-hosted/secrets.json`, then deploy that target:
+Add these to the ignored `.deploy/official-hosted/secrets.json`:
+
+- `FUNKWIZ_MODE` set to `hosted`
+- `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`
+- `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`
+- `AUTH_EMAIL_FROM` and an email provider's settings for email/password accounts.
+  For Cloudflare Email, set `AUTH_EMAIL_PROVIDER` to `cloudflare` and use a sender
+  on a domain with Email Sending enabled; the deploy script adds the `EMAIL`
+  binding. For Resend, set `RESEND_API_KEY`
+
+- `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` from a Cloudflare Turnstile
+  widget for this domain, to block automated signups and recovery requests
+- `LEGAL_OPERATOR_NAME` and `LEGAL_CONTACT_EMAIL`
+
+Review `/privacy` and `/terms` before setting the last two. Until both are set,
+those pages are marked as drafts and the sign-in page does not link to them.
+
+A sign-in method without its settings stays hidden. Then deploy that target:
 
 ```sh
 FUNKWIZ_DEPLOY_DIR=.deploy/official-hosted bun run deploy:private
 ```
 
-In hosted mode, verified Google sign-in creates a Free tenant and its private
-owner workspace. Hosted accounts use Google only. Personal and School
-deployments retain their existing password and setup-code flows. Hosted signup
-is not enabled until real Google OAuth credentials are configured and this
-deployment is updated. Each workspace gets 20 AI drafts per UTC day unless
-`QUIZ_AI_DAILY_LIMIT` sets another positive limit; there is no installation-wide
-cap, so also watch provider spending. Billing and paid-plan limits remain future work.
+Each account with a verified email gets a Free tenant and a private owner
+workspace. See [hosted sign-in](AUTH.md#hosted-sign-in). Personal and School
+deployments retain their existing password and setup-code flows.
+Each workspace gets 20 AI drafts per UTC day unless `QUIZ_AI_DAILY_LIMIT` sets
+another positive limit. All workspaces together get 200 unless
+`QUIZ_AI_TOTAL_DAILY_LIMIT` sets another positive limit. These count requests,
+not cost, so also watch provider spending. Billing and paid-plan limits remain future work.
 
 ## Before pushing source
 

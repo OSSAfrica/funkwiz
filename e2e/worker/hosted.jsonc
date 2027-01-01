@@ -1,0 +1,49 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "funkwiz-e2e-hosted",
+  "main": "../../src/server.ts",
+  "compatibility_date": "2025-09-02",
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": {
+    "FUNKWIZ_MODE": "hosted",
+    "BETTER_AUTH_URL": "http://127.0.0.1:3103",
+    "BETTER_AUTH_SECRET": "e2e-only-fake-secret-never-use-in-production-2026",
+    "TEACHER_EMAIL": "teacher@example.test",
+    "TEACHER_SETUP_TOKEN": "e2e-only-fake-setup-code-never-use-in-production",
+    "GOOGLE_CLIENT_ID": "fake-google-id-for-render-test",
+    "GOOGLE_CLIENT_SECRET": "fake-google-secret-for-render-test",
+    "GITHUB_CLIENT_ID": "fake-github-id-for-render-test",
+    "GITHUB_CLIENT_SECRET": "fake-github-secret-for-render-test",
+    "AUTH_EMAIL_PROVIDER": "cloudflare",
+    "AUTH_EMAIL_FROM": "quiz@example.test",
+    // The binding below is simulated locally, so no message leaves the machine.
+    "CLOUDFLARE_EMAIL_REMOTE": "true",
+  },
+  "send_email": [{ "name": "EMAIL" }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "funkwiz-e2e-hosted",
+      "database_id": "00000000-0000-0000-0000-000000000005",
+      "migrations_dir": "../../migrations",
+    },
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "LIVE_ROOMS",
+        "class_name": "GameRoom",
+      },
+      {
+        "name": "LIVE_JOIN_LIMITER",
+        "class_name": "JoinLimiter",
+      },
+    ],
+  },
+  "migrations": [
+    {
+      "tag": "v1-live-rooms",
+      "new_sqlite_classes": ["GameRoom", "JoinLimiter"],
+    },
+  ],
+}

@@ -15,6 +15,8 @@ const privateValues = [
   "TEACHER_SETUP_TOKEN",
   "TEACHER_EMAIL",
   "GOOGLE_CLIENT_SECRET",
+  "GITHUB_CLIENT_SECRET",
+  "TURNSTILE_SECRET_KEY",
   "RESEND_API_KEY",
   "SMTP_PASSWORD",
 ].flatMap(
@@ -36,6 +38,8 @@ if (existsSync(".deploy/secrets.json")) {
     "BETTER_AUTH_SECRET",
     "TEACHER_SETUP_TOKEN",
     "GOOGLE_CLIENT_SECRET",
+    "GITHUB_CLIENT_SECRET",
+    "TURNSTILE_SECRET_KEY",
     "RESEND_API_KEY",
     "SMTP_PASSWORD",
   ])

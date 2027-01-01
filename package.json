@@ -34,6 +34,7 @@
     "deploy:private:dry-run": "bun scripts/private-deploy.ts dry-run",
     "deploy:private": "bun scripts/private-deploy.ts deploy",
     "db:migrate:e2e-school": "wrangler d1 migrations apply DB --local --config e2e/worker/school.jsonc --persist-to .wrangler/e2e-school-state",
+    "db:migrate:e2e-hosted": "wrangler d1 migrations apply DB --local --config e2e/worker/hosted.jsonc --persist-to .wrangler/e2e-hosted-state",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
     "screenshots": "playwright test --config playwright.showcase.config.ts",
@@ -143,6 +144,9 @@
       },
       "QUIZ_AI_DAILY_LIMIT": {
         "description": "Maximum AI generation requests per user or workspace per UTC day. Zero means unlimited, or 20 per workspace in Hosted mode."
+      },
+      "QUIZ_AI_TOTAL_DAILY_LIMIT": {
+        "description": "Optional maximum AI generation requests for the whole installation per UTC day. Zero or unset means unlimited, or 200 in Hosted mode."
       },
       "QUIZ_AI_MODEL": {
         "description": "Workers AI model ID, or a provider/model ID when AI Gateway is configured. Default: @cf/qwen/qwen3.8-27b."

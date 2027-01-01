@@ -486,3 +486,22 @@ test("editing a new game's answer replaces its timing; identical retries preserv
   expect(result.data.self!.score).toBeGreaterThanOrEqual(842);
   expect(result.data.self!.score).toBeLessThanOrEqual(850);
 });
+
+test("discarding a game clears its players, and only for that game", async () => {
+  const { stub, token } = await room();
+  const id = await runInDurableObject(stub, (_instance, state) => {
+    const row = state.storage.sql
+      .exec<{ meta: string }>("SELECT meta FROM room WHERE singleton = 1")
+      .one();
+    return (JSON.parse(row.meta) as RoomMeta).id;
+  });
+  await stub.discard("an-older-game-with-this-code");
+  expect((await stub.read("student", token)).ok).toBe(true);
+  await stub.discard(id);
+  expect((await stub.read("student", token)).ok).toBe(false);
+  await runInDurableObject(stub, (_instance, state) => {
+    expect(
+      state.storage.sql.exec("SELECT id FROM players").toArray(),
+    ).toHaveLength(0);
+  });
+});

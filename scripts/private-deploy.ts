@@ -9,7 +9,7 @@ import { randomBytes } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { relative } from "node:path";
 import { parseWranglerTemplate } from "./lib/wrangler-config";
-import { variablesWithoutSecrets } from "./lib/deploy-template";
+import { emailBinding, variablesWithoutSecrets } from "./lib/deploy-template";
 import {
   assertDeploymentTarget,
   type DeploymentConfig,
@@ -134,6 +134,7 @@ if (
   );
 chmodSync(secretsPath, 0o600);
 config.vars = variablesWithoutSecrets(config.vars, secrets);
+Object.assign(config, emailBinding(secrets));
 const configPath = `${deployDir}/wrangler.json`;
 writeFileSync(configPath, JSON.stringify(config, null, 2) + "\n", {
   mode: 0o600,

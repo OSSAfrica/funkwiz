@@ -1,53 +1,42 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
-import { and, desc, eq, isNull, isNotNull, or } from "drizzle-orm";
+import { env } from "cloudflare:workers";
+import { z } from "zod";
 import { liveSession } from "@/db/schema";
 import { database } from "@/lib/auth.server";
-import { workspaceScope } from "@/lib/workspace.server";
-import { canManageMembers } from "@/lib/workspace-policy";
+import { requireWorkspace, workspaceScope } from "@/lib/workspace.server";
+import {
+  GAMES_PER_PAGE,
+  RECENT_GAMES,
+  deleteReport,
+  gamesPage,
+  reportAccess,
+  type GamesPage,
+} from "./games.server";
 
-export const listLiveSessions = createServerFn({ method: "GET" }).handler(
-  async () => {
-    const scope = await workspaceScope(getRequestHeaders());
-    if (scope.school && !scope.workspaceId) return [];
-    const teacher = scope.user;
-    const rows = await database()
-      .select({
-        id: liveSession.id,
-        code: liveSession.code,
-        title: liveSession.title,
-        status: liveSession.status,
-        createdAt: liveSession.createdAt,
-        expiresAt: liveSession.expiresAt,
-      })
-      .from(liveSession)
-      .where(
-        and(
-          scope.workspaceId
-            ? eq(liveSession.workspaceId, scope.workspaceId)
-            : isNull(liveSession.workspaceId),
-          or(
-            eq(liveSession.ownerId, teacher.id),
-            scope.workspaceId && canManageMembers(scope.role)
-              ? isNotNull(liveSession.report)
-              : undefined,
-          ),
-        ),
-      )
-      .orderBy(desc(liveSession.createdAt))
-      .limit(20);
-    return rows.map((row) => ({
-      ...row,
-      expired: row.expiresAt.getTime() <= Date.now(),
-    }));
-  },
+const noGames: GamesPage = {
+  games: [],
+  total: 0,
+  open: 0,
+  page: 1,
+  pageCount: 1,
+};
+async function scopedGames(page: number, size: number) {
+  const scope = await workspaceScope(getRequestHeaders());
+  if (scope.school && !scope.workspaceId) return noGames;
+  return gamesPage(database(), scope, { page, size });
+}
+export const listRecentGames = createServerFn({ method: "GET" }).handler(() =>
+  scopedGames(1, RECENT_GAMES),
 );
+export const listGames = createServerFn({ method: "GET" })
+  .validator((value: unknown) =>
+    z.object({ page: z.number().int().min(1).max(100_000) }).parse(value),
+  )
+  .handler(({ data }) => scopedGames(data.page, GAMES_PER_PAGE));
+const reportId = (value: unknown) => z.string().min(1).max(100).parse(value);
 export const readGameReport = createServerFn({ method: "GET" })
-  .validator((id: unknown) => {
-    if (typeof id !== "string" || id.length > 100)
-      throw new Error("Invalid report.");
-    return id;
-  })
+  .validator(reportId)
   .handler(async ({ data }) => {
     const scope = await workspaceScope(getRequestHeaders());
     if (scope.school && !scope.workspaceId) return null;
@@ -55,17 +44,7 @@ export const readGameReport = createServerFn({ method: "GET" })
     const row = await database()
       .select({ report: liveSession.report, ownerId: liveSession.ownerId })
       .from(liveSession)
-      .where(
-        and(
-          eq(liveSession.id, data),
-          scope.workspaceId
-            ? eq(liveSession.workspaceId, scope.workspaceId)
-            : isNull(liveSession.workspaceId),
-          scope.workspaceId && canManageMembers(scope.role)
-            ? undefined
-            : eq(liveSession.ownerId, teacher.id),
-        ),
-      )
+      .where(reportAccess(scope, data))
       .get();
     if (!row?.report) return null;
     return row.ownerId === teacher.id
@@ -74,4 +53,14 @@ export const readGameReport = createServerFn({ method: "GET" })
           ...row.report,
           questions: row.report.questions.filter((question) => question.asked),
         };
+  });
+export const deleteGameReport = createServerFn({ method: "POST" })
+  .validator(reportId)
+  .handler(async ({ data }) => {
+    const scope = await requireWorkspace(getRequestHeaders());
+    const deleted = await deleteReport(database(), scope, data, (code, id) =>
+      env.LIVE_ROOMS.getByName(code).discard(id),
+    );
+    if (!deleted) throw new Error("This report is unavailable.");
+    return { success: true };
   });

@@ -6,6 +6,7 @@ import {
   FileJson,
   LayoutGrid,
   Plus,
+  Radio,
   Sparkles,
   Zap,
 } from "lucide-react";
@@ -13,25 +14,32 @@ import { Button } from "@/components/ui/button";
 import { HeroArt } from "./quiz-art";
 
 type SidebarProps = {
-  count: number;
+  current: "library" | "games";
+  /** Quizzes in the library, when this page has loaded them. */
+  count?: number;
+  openGames: number;
   workspaceName?: string;
   teacher: { id: string; name: string; photo: string | null };
   onAccount: () => void;
   onCreate: () => void;
   onImport: () => void;
-  onGuide: () => void;
-  onLibrary: () => void;
+  onLibrary?: () => void;
 };
 export function WorkspaceSidebar({
+  current,
   count,
+  openGames,
   teacher,
   workspaceName,
   onAccount,
   onCreate,
   onImport,
-  onGuide,
   onLibrary,
 }: SidebarProps) {
+  const item = (page: SidebarProps["current"]) => ({
+    className: current === page ? "nav-item active" : "nav-item",
+    "aria-current": current === page ? ("page" as const) : undefined,
+  });
   return (
     <aside className="sidebar">
       <Link className="brand" to="/" aria-label="Funkwiz home">
@@ -45,31 +53,36 @@ export function WorkspaceSidebar({
       </Link>
       <div className="workspace-label">YOUR TEACHER SPACE</div>
       <nav className="sidebar-nav" aria-label="Main navigation">
-        <button
-          className="nav-item active"
-          aria-label="My library"
-          aria-current="page"
-          onClick={onLibrary}
-        >
+        <Link to="/" {...item("library")} onClick={onLibrary}>
           <LayoutGrid size={19} />
-          <span>My library</span>
-          <span className="nav-count">{count}</span>
-        </button>
+          <span>Library</span>
+          {count !== undefined && (
+            <span className="nav-count" aria-hidden="true">
+              {count}
+            </span>
+          )}
+        </Link>
+        <Link to="/games" {...item("games")}>
+          <Radio size={19} />
+          <span>Games</span>
+          {openGames > 0 && (
+            <span className="nav-live">
+              {openGames}
+              <span className="sr-only"> still</span> open
+            </span>
+          )}
+        </Link>
         <button
-          className="nav-item"
+          className="nav-item nav-tools"
           aria-label="Import questions"
           onClick={onImport}
         >
           <FileJson size={19} />
-          <span>Import questions</span>
-        </button>
-        <button className="nav-item" aria-label="How to play" onClick={onGuide}>
-          <CircleHelp size={19} />
-          <span>How to play</span>
+          <span>Import</span>
         </button>
         <Link className="nav-item" to="/help">
           <CircleHelp size={19} />
-          <span>Help & FAQ</span>
+          <span>Help</span>
         </Link>
       </nav>
       <div className="sidebar-bottom">

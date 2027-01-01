@@ -4,9 +4,11 @@ import { applyD1Migrations } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import {
   HOSTED_DAILY_LIMIT,
+  HOSTED_TOTAL_DAILY_LIMIT,
   aiUsageToday,
   configuredDailyLimit,
   reserveDailyGeneration,
+  reserveGeneration,
   usageScope,
 } from "../src/lib/quiz-ai-usage.server";
 
@@ -69,4 +71,48 @@ test("malformed limits fail instead of becoming unlimited", () => {
   expect(configuredDailyLimit(" 25 ")).toBe(25);
   for (const raw of ["-1", "1.5", "lots", "1000001"])
     expect(() => configuredDailyLimit(raw)).toThrow("must be an integer");
+});
+
+test("many workspaces together cannot exceed the installation limit", async () => {
+  const workspaces = Array.from({ length: 10 }, (_, index) => ({
+    type: "workspace" as const,
+    id: `workspace-${index}`,
+  }));
+  const limits = { scope: 5, total: 4 };
+  const results = await Promise.all(
+    workspaces.map((scope) => reserveGeneration(env.DB, scope, limits, noon)),
+  );
+  expect(results.filter((result) => result === "reserved")).toHaveLength(4);
+  expect(results.filter((result) => result === "total-limit")).toHaveLength(6);
+
+  const late = { type: "workspace", id: "late" } as const;
+  expect(await reserveGeneration(env.DB, late, limits, noon)).toBe(
+    "total-limit",
+  );
+  expect(await aiUsageToday(env.DB, late, noon)).toBe(0);
+  expect(await reserveGeneration(env.DB, late, limits, noon + day)).toBe(
+    "reserved",
+  );
+});
+
+test("a workspace at its own limit does not use up the installation total", async () => {
+  const limits = { scope: 1, total: 2 };
+  const other = { type: "workspace", id: "other" } as const;
+  expect(await reserveGeneration(env.DB, teacher, limits, noon)).toBe(
+    "reserved",
+  );
+  for (let index = 0; index < 3; index++)
+    expect(await reserveGeneration(env.DB, teacher, limits, noon)).toBe(
+      "scope-limit",
+    );
+  expect(await reserveGeneration(env.DB, other, limits, noon)).toBe("reserved");
+});
+
+test("only hosted installations get a default total", () => {
+  expect(configuredDailyLimit(undefined, true, HOSTED_TOTAL_DAILY_LIMIT)).toBe(
+    200,
+  );
+  expect(configuredDailyLimit(undefined, false, HOSTED_TOTAL_DAILY_LIMIT)).toBe(
+    0,
+  );
 });

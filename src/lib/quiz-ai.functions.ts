@@ -18,8 +18,9 @@ import {
 } from "./quiz-ai";
 import {
   aiUsageToday,
+  HOSTED_TOTAL_DAILY_LIMIT,
   configuredDailyLimit,
-  reserveDailyGeneration,
+  reserveGeneration,
   usageScope,
 } from "./quiz-ai-usage.server";
 import { requireWorkspace } from "./workspace.server";
@@ -52,12 +53,20 @@ export const generateQuizDraft = createServerFn({ method: "POST" })
       env.QUIZ_AI_DAILY_LIMIT,
       hostedMode(env),
     );
-    const usage = await reserveDailyGeneration(
-      env.DB,
-      usageScope(scope),
-      dailyLimit,
-    );
-    if (!usage)
+    const reservation = await reserveGeneration(env.DB, usageScope(scope), {
+      scope: dailyLimit,
+      total: configuredDailyLimit(
+        (env as { QUIZ_AI_TOTAL_DAILY_LIMIT?: string })
+          .QUIZ_AI_TOTAL_DAILY_LIMIT,
+        hostedMode(env),
+        HOSTED_TOTAL_DAILY_LIMIT,
+      ),
+    });
+    if (reservation === "total-limit")
+      throw new Error(
+        "Funkwiz has reached its AI generation limit for today. It resets at midnight UTC. You can still write or import questions.",
+      );
+    if (reservation === "scope-limit")
       throw new Error(
         `This account has reached its daily AI generation limit of ${dailyLimit}. The limit resets at midnight UTC.`,
       );

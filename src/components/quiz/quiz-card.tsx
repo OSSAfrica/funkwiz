@@ -34,7 +34,7 @@ export function QuizCard({
   return (
     <article className="quiz-card" key={quiz.id}>
       <div className="quiz-cover">
-        <QuizArt cover={quiz.cover} />
+        <QuizArt cover={quiz.cover} seed={quiz.id} />
         <span className="cover-badge">
           {quiz.isExample
             ? "EXAMPLE QUIZ"

@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { authClient } from "@/lib/auth-client";
 import { addPassword } from "@/lib/auth.functions";
+import { DeleteAccount } from "./delete-account";
 import { PhotoSettings } from "./photo-settings";
 import type { AccountSection } from "./account-menu";
 
@@ -31,6 +32,7 @@ export function AccountDialog({
   hasPassword,
   passwordAuthEnabled,
   emailSettings,
+  canDelete,
   section = "account",
 }: {
   open: boolean;
@@ -39,6 +41,7 @@ export function AccountDialog({
   hasPassword: boolean;
   passwordAuthEnabled: boolean;
   emailSettings: Awaited<ReturnType<typeof getEmailDeliverySettings>>;
+  canDelete: boolean;
   section?: AccountSection;
 }) {
   const [busy, setBusy] = useState(false);
@@ -117,7 +120,7 @@ export function AccountDialog({
             {teacher.name} · {teacher.email}
           </DialogDescription>
         </DialogHeader>
-        <div className="dialog-scroll">
+        <div className="dialog-scroll settings-sections">
           <PhotoSettings teacher={teacher} />
           {passwordAuthEnabled && (
             <form onSubmit={submit} ref={passwordSection}>
@@ -186,15 +189,18 @@ export function AccountDialog({
               </fieldset>
             </form>
           )}
-          <div ref={emailSection}>
-            {emailSettings.canManage ? (
-              <EmailDeliveryForm initial={emailSettings} />
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                Email delivery is managed by your installation owner.
-              </p>
-            )}
-          </div>
+          {(emailSettings.canManage || !canDelete) && (
+            <div ref={emailSection}>
+              {emailSettings.canManage ? (
+                <EmailDeliveryForm initial={emailSettings} />
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Email delivery is managed by your installation owner.
+                </p>
+              )}
+            </div>
+          )}
+          {canDelete && <DeleteAccount email={teacher.email} />}
         </div>
       </DialogContent>
     </Dialog>

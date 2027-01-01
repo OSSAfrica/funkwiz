@@ -187,7 +187,7 @@ export const getWorkspaceManagement = createServerFn({ method: "GET" }).handler(
           actor: user.name,
         })
         .from(workspaceAudit)
-        .innerJoin(user, eq(workspaceAudit.actorId, user.id))
+        .leftJoin(user, eq(workspaceAudit.actorId, user.id))
         .where(eq(workspaceAudit.workspaceId, scope.workspaceId))
         .orderBy(desc(workspaceAudit.createdAt))
         .limit(30),
@@ -446,7 +446,9 @@ export const getWorkspaceInvitation = createServerFn({ method: "GET" })
       email: row.email,
       role: row.role,
       workspace: row.workspace,
-      registered: Boolean(registered),
+      // The link holder may not own the address, so a public service must not
+      // reveal whether it has an account.
+      registered: !hostedMode(env) && Boolean(registered),
     };
   });
 export const acceptWorkspaceInvitation = createServerFn({ method: "POST" })

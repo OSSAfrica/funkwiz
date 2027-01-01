@@ -141,7 +141,9 @@ The correct choice has a green highlight and **Correct answer** label, even when
 nobody chose it. Unused wrong choices stay neutral. These are class totals, not
 individual player answer histories.
 
-Open the saved report after the game or return through recent games in the library.
+Open the saved report after the game, or find it later under **Games** in the
+sidebar. The library shows your six most recent games. **Delete report** on the
+report page permanently removes its nicknames and results.
 Reports include a leaderboard and question response breakdown. The host can access their reports. In School mode, workspace Owners/Admins can
 also review all reports in that workspace; their view of another host’s report
 includes questions actually asked, preserving unasked question content. Downloads
