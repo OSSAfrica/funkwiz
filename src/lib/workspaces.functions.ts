@@ -19,6 +19,7 @@ import {
 } from "@/db/schema";
 import { createAuth, database, requireTeacher } from "./auth.server";
 import { hostedMode, isTeacher, workspaceMode } from "./auth-policy";
+import { ownPhoto } from "./avatar";
 import { canManageMembers, isWorkspaceRole } from "./workspace-policy";
 import { invitationHash } from "./school-access.server";
 import { recordWorkspaceAction, requireWorkspace } from "./workspace.server";
@@ -158,6 +159,7 @@ export const getWorkspaceManagement = createServerFn({ method: "GET" }).handler(
           role: member.role,
           name: user.name,
           email: user.email,
+          image: user.image,
         })
         .from(member)
         .innerJoin(user, eq(member.userId, user.id))
@@ -191,7 +193,10 @@ export const getWorkspaceManagement = createServerFn({ method: "GET" }).handler(
         .limit(30),
     ]);
     return {
-      members,
+      members: members.map(({ image, ...person }) => ({
+        ...person,
+        photo: ownPhoto(image),
+      })),
       invitations,
       audit,
       emailEnabled: emailConfigured(env, await selectedEmailProvider(env)),

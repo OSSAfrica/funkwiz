@@ -15,9 +15,15 @@ import {
 } from "@/components/ui/dialog";
 import { authClient } from "@/lib/auth-client";
 import { addPassword } from "@/lib/auth.functions";
+import { PhotoSettings } from "./photo-settings";
 import type { AccountSection } from "./account-menu";
 
-type Teacher = { name: string; email: string };
+type Teacher = {
+  id: string;
+  name: string;
+  email: string;
+  photo: string | null;
+};
 export function AccountDialog({
   open,
   onOpenChange,
@@ -112,6 +118,7 @@ export function AccountDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="dialog-scroll">
+          <PhotoSettings teacher={teacher} />
           {passwordAuthEnabled && (
             <form onSubmit={submit} ref={passwordSection}>
               <fieldset disabled={busy} className="space-y-4">

@@ -76,3 +76,9 @@ teacher what you see. Never send anyone the teacher's private setup code.
 After the game, choose **Share my result** to download a colorful PNG with your
 nickname, quiz title, rank out of the total players, points and correct-answer count. Share that image
 wherever you like. It contains no room code or other players’ names.
+
+## Your avatar
+
+Funkwiz draws a face from your nickname, so the same nickname always gets the
+same avatar. It is drawn on the device: your nickname is not sent to an avatar
+service, and students are never asked for a photo. Two nicknames can share a face.

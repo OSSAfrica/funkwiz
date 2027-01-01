@@ -178,3 +178,11 @@ to review and explicitly copy them into your signed-in account. Original browser
 drafts are preserved, and existing IDs are skipped rather than overwritten.
 
 For joining problems, see [troubleshooting](TROUBLESHOOTING.md).
+
+## Your picture
+
+You get a drawn avatar by default, even if you sign in with Google. To use your
+own, open **Teacher account → Account settings → Use my own picture** and choose
+a JPEG, PNG or WebP. It is cropped to a small square in your browser before it
+is saved with your account. Workspace administrators see it in the member list;
+students do not. **Remove picture** brings back the drawn avatar.
