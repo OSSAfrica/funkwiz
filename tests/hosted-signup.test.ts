@@ -2,7 +2,7 @@
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { applyD1Migrations } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { createAuth } from "../src/lib/auth.server";
+import { createAuth, getTeacherSession } from "../src/lib/auth.server";
 import { requireWorkspace } from "../src/lib/workspace.server";
 
 const origin = "https://quiz.example.test";
@@ -138,9 +138,14 @@ beforeEach(async () => {
     throw new Error(`Unexpected outbound request: ${url}`);
   });
   await env.DB.batch(
-    ["user", "organization", "verification", "rate_limit"].map((table) =>
-      env.DB.prepare(`DELETE FROM ${table}`),
-    ),
+    [
+      "quiz",
+      "live_session",
+      "user",
+      "organization",
+      "verification",
+      "rate_limit",
+    ].map((table) => env.DB.prepare(`DELETE FROM ${table}`)),
   );
 });
 afterEach(() => vi.restoreAllMocks());
@@ -452,4 +457,120 @@ test("the security check guards signup and recovery but not sign-in", async () =
     for (const key of Object.keys(keys))
       delete (env as unknown as Record<string, unknown>)[key];
   }
+});
+
+/** Leaves the data a Personal installation has before it becomes Hosted. */
+async function personalInstallation(verified: boolean) {
+  Object.assign(env, { FUNKWIZ_MODE: "personal" });
+  try {
+    const response = await createAuth(false).handler(
+      new Request(`${origin}/api/auth/sign-up/email`, {
+        method: "POST",
+        headers: {
+          origin,
+          "Content-Type": "application/json",
+          "cf-connecting-ip": "192.0.2.30",
+          "x-teacher-setup-code": env.TEACHER_SETUP_TOKEN,
+        },
+        body: JSON.stringify({
+          name: "Owner",
+          email: env.TEACHER_EMAIL,
+          password,
+        }),
+      }),
+    );
+    expect(response.status).toBe(200);
+    const { id } = (await env.DB.prepare("SELECT id FROM user").first<{
+      id: string;
+    }>())!;
+    const game = (gameId: string, status: string, expires: number) =>
+      env.DB.prepare(
+        "INSERT INTO live_session(id,owner_id,code,title,status,created_at,expires_at) VALUES(?,?,'123456','Game',?,0,?)",
+      ).bind(gameId, id, status, expires);
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO quiz(id,owner_id,title,description,cover,questions,created_at,updated_at) VALUES('old-quiz',?,'Old','','space','[]',0,0)",
+      ).bind(id),
+      game("old-report", "finished", 1),
+      game("abandoned", "lobby", 1),
+      game("playing", "active", Date.now() + 60_000),
+      env.DB.prepare("UPDATE user SET email_verified = ?").bind(
+        verified ? 1 : 0,
+      ),
+    ]);
+    emails = [];
+    return cookies(response);
+  } finally {
+    Object.assign(env, { FUNKWIZ_MODE: "hosted" });
+  }
+}
+const placed = async () =>
+  (
+    await env.DB.prepare(
+      "SELECT id, workspace_id FROM quiz UNION ALL SELECT id, workspace_id FROM live_session ORDER BY id",
+    ).all<{ id: string; workspace_id: string | null }>()
+  ).results;
+
+test("a Personal owner signs in again after the switch and keeps their library", async () => {
+  const old = await personalInstallation(true);
+  // That session belongs to no workspace, so it must not strand them in one.
+  expect(
+    await getTeacherSession(new Headers({ cookie: old }), false),
+  ).toBeNull();
+
+  const scope = await requireWorkspace(
+    new Headers({ cookie: (await signIn(env.TEACHER_EMAIL)).cookie }),
+  );
+  const workspace_id = scope.workspaceId;
+  expect(await placed()).toEqual([
+    { id: "abandoned", workspace_id },
+    { id: "old-quiz", workspace_id },
+    { id: "old-report", workspace_id },
+    { id: "playing", workspace_id: null },
+  ]);
+  expect(
+    await env.DB.prepare(
+      "SELECT visibility FROM quiz WHERE id = 'old-quiz'",
+    ).first(),
+  ).toEqual({ visibility: "private" });
+
+  const migrated = async () =>
+    (
+      await env.DB.prepare(
+        "SELECT id FROM workspace_audit WHERE action = 'library.migrated'",
+      ).all()
+    ).results.length;
+  await signIn(env.TEACHER_EMAIL);
+  expect(await migrated()).toBe(1);
+
+  // A game in progress keeps running and follows once it is over.
+  await env.DB.prepare(
+    "UPDATE live_session SET status = 'finished' WHERE id = 'playing'",
+  ).run();
+  await signIn(env.TEACHER_EMAIL);
+  expect(
+    (await placed()).every((row) => row.workspace_id === workspace_id),
+  ).toBe(true);
+  expect(await count("user")).toBe(1);
+});
+
+test("a Personal owner with an unconfirmed password account confirms it once", async () => {
+  await personalInstallation(false);
+  expect((await signInPassword(env.TEACHER_EMAIL)).status).toBe(403);
+  expect((await verify(mailLink())).status).toBe(200);
+  const response = await signInPassword(env.TEACHER_EMAIL);
+  expect(response.status).toBe(200);
+  const scope = await requireWorkspace(
+    new Headers({ cookie: cookies(response) }),
+  );
+  expect(await placed()).toContainEqual({
+    id: "old-quiz",
+    workspace_id: scope.workspaceId,
+  });
+});
+
+test("signing in moves nobody else's unplaced work", async () => {
+  await personalInstallation(true);
+  await signIn("ada@example.test");
+  expect((await placed()).every((row) => row.workspace_id === null)).toBe(true);
 });

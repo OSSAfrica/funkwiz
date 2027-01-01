@@ -164,5 +164,8 @@ Personal games are active; the dialog links to those games so the host can finis
 or close them. This is a move, not a second copy. New teachers do not receive
 historical reports unless their role is Owner/Admin in the destination workspace.
 
+Hosted mode does this move automatically at sign-in. See
+[switching an existing Personal installation](PRIVATE_DEPLOY.md#switching-an-existing-personal-installation).
+
 For remaining proposals, including deeper collaboration and report-retention
 controls, see [future features](FUTURE_FEATURES.md).
