@@ -7,9 +7,14 @@
 One teacher hosts classroom quizzes for students who join using a code and
 nickname. Each installation owns its teacher configuration and database.
 Opt-in School mode supports invited teachers and scoped workspaces for a
-school/team operating its own installation. Personal mode remains the default. See
+school/team operating its own installation. Personal mode remains the default
+for individual deployments. A separate Hosted mode supports Google-only signup
+and creates an isolated Free tenant and owner workspace for each new account.
+Individual deployments keep their setup-code and password authentication.
+
+Hosted signup requires operator-configured Google OAuth credentials. Billing,
+paid-plan entitlements and SaaS operations are not implemented. See
 [future features](FUTURE_FEATURES.md) for the next collaboration improvements.
-An open-registration public service is outside the current scope.
 
 School quizzes start as private drafts and are shared explicitly. Workspace
 Owners/Admins can view all reports in their workspace, with unasked question
@@ -19,6 +24,11 @@ colleague’s own draft for editing. See [the workspace guide](WORKSPACES.md).
 ## Implemented
 
 - Quiz authoring, validated JSON imports, examples and account-backed storage.
+- Source-grounded AI quiz drafts from pasted text, common documents,
+  spreadsheets and images via Workers AI or AI Gateway, orchestrated by TanStack
+  AI with schema validation and teacher review before saving.
+- Daily AI request counts per teacher/workspace, with an operator-configurable
+  quota and no source-content retention.
 - Global/per-question timing, three visibility modes, and manual/automatic progression.
 - Live games, QR invitations, reconnects, server timers, answer reveal and reports.
 - Teacher authentication, private-code/email recovery and optional Google sign-in.
@@ -31,6 +41,8 @@ colleague’s own draft for editing. See [the workspace guide](WORKSPACES.md).
   Admin reports, explicit Personal-library migration and host-access revocation.
 - Private deployment configuration, isolated build output and target guards that
   keep operator account/resource details out of the public template.
+- Google-only Hosted signup with automatic per-account tenant/workspace
+  provisioning, separate from Personal and School installation modes.
 - Adoption/contribution guides, documentation index and glossary, teacher/student
   guides, operations reference and a separate future-feature discussion.
 
@@ -43,7 +55,21 @@ colleague’s own draft for editing. See [the workspace guide](WORKSPACES.md).
   Local dry runs cannot exercise account provisioning, real inbox delivery or
   external social crawlers.
 - Add CSV question imports with the same validation/review flow as JSON.
-- Consider assisted question generation after import/authoring workflows are proven.
+- Pilot the AI draft flow across configured Workers AI and AI Gateway accounts;
+  confirm model availability, output quality and usage behavior in deployed and
+  local environments.
+- Configure Google OAuth secrets for the public hosted deployment, then add
+  hosted plan entitlements and per-tenant quota overrides; the current AI daily
+  quota is an operator-level installation setting.
+- Keep the hosted provider layer extensible: consider OpenAI API and Anthropic
+  API models through AI Gateway after the Workers AI pilot, with a model allowlist
+  and per-tenant usage limits. ChatGPT/Claude app subscriptions are not API keys.
+- Pilot uploaded source parsing, image-capable model configuration and source
+  privacy. Add scanned-PDF OCR after choosing an extraction service and privacy
+  model. Video input is out of scope for this plan.
+- Add per-tenant usage limits and hosted operations while preserving the
+  self-hosted deployment path. Enforce quotas in Funkwiz even when a shared
+  Workers AI account pays usage.
 - Update the email-preview/schema tooling when upstream dependencies resolve the
   moderate esbuild, glob and minimatch advisories noted in the publishing guide.
 

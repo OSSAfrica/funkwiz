@@ -7,21 +7,33 @@ import {
 } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
+import { relative } from "node:path";
 import { parseWranglerTemplate } from "./lib/wrangler-config";
 import { variablesWithoutSecrets } from "./lib/deploy-template";
-import { assertDeploymentTarget } from "./lib/deployment";
+import {
+  assertDeploymentTarget,
+  type DeploymentConfig,
+} from "./lib/deployment";
 
 const action = process.argv[2] ?? "dry-run";
 if (!["build", "dry-run", "deploy"].includes(action))
   throw new Error("Use build, dry-run or deploy.");
-const targetPath = ".deploy/target.json";
+const deployDir = (process.env.FUNKWIZ_DEPLOY_DIR ?? ".deploy").replace(
+  /\/$/,
+  "",
+);
+if (!/^\.deploy(?:\/[a-zA-Z0-9_-]+)*$/.test(deployDir))
+  throw new Error(
+    "Private deployment directory must be inside ignored .deploy/.",
+  );
+const targetPath = `${deployDir}/target.json`;
 if (!existsSync(targetPath))
   throw new Error(
     "Create the ignored .deploy/target.json first; see docs/PRIVATE_DEPLOY.md.",
   );
 execFileSync("git", ["check-ignore", "--no-index", targetPath]);
 if (
-  execFileSync("git", ["ls-files", "--", ".deploy"], {
+  execFileSync("git", ["ls-files", "--", deployDir], {
     encoding: "utf8",
   }).trim()
 )
@@ -32,7 +44,11 @@ if (
   !/^[a-f0-9-]{36}$/i.test(target.databaseId ?? "") ||
   !/^[a-z0-9][a-z0-9-]{0,62}$/.test(target.workerName ?? "") ||
   !/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(target.databaseName ?? "") ||
-  !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(target.teacherEmail ?? "")
+  !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(target.teacherEmail ?? "") ||
+  (target.customDomain !== undefined &&
+    !/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(
+      target.customDomain,
+    ))
 )
   throw new Error("Private target settings are incomplete or invalid.");
 const origin = new URL(target.origin);
@@ -45,14 +61,21 @@ if (
   throw new Error(
     "Production origin must be an exact HTTPS origin without credentials, path or query.",
   );
+if (target.customDomain && origin.hostname !== target.customDomain)
+  throw new Error("The production origin must match its custom domain.");
 const template = parseWranglerTemplate(readFileSync("wrangler.jsonc", "utf8"));
-const config = {
+const config: DeploymentConfig & {
+  $schema: string;
+  main: string;
+  workers_dev: boolean;
+  keep_vars: boolean;
+} = {
   ...template,
-  $schema: "../node_modules/wrangler/config-schema.json",
+  $schema: relative(deployDir, "node_modules/wrangler/config-schema.json"),
   name: target.workerName,
   account_id: target.accountId,
-  main: "../src/server.ts",
-  workers_dev: true,
+  main: relative(deployDir, "src/server.ts"),
+  workers_dev: !target.customDomain,
   keep_vars: true,
   d1_databases: template.d1_databases.map((db) => {
     if (db.binding !== "DB")
@@ -63,14 +86,22 @@ const config = {
       ...db,
       database_name: target.databaseName,
       database_id: target.databaseId,
-      migrations_dir: "../migrations",
+      migrations_dir: relative(deployDir, "migrations"),
     };
   }),
 };
-mkdirSync(".deploy", { recursive: true, mode: 0o700 });
-chmodSync(".deploy", 0o700);
+if (target.customDomain) {
+  config.routes = [
+    ...(config.routes ?? []).filter(
+      (route) => route.pattern !== target.customDomain,
+    ),
+    { pattern: target.customDomain, custom_domain: true },
+  ];
+}
+mkdirSync(deployDir, { recursive: true, mode: 0o700 });
+chmodSync(deployDir, 0o700);
 chmodSync(targetPath, 0o600);
-const secretsPath = ".deploy/secrets.json";
+const secretsPath = `${deployDir}/secrets.json`;
 if (!existsSync(secretsPath))
   writeFileSync(
     secretsPath,
@@ -103,7 +134,8 @@ if (
   );
 chmodSync(secretsPath, 0o600);
 config.vars = variablesWithoutSecrets(config.vars, secrets);
-writeFileSync(".deploy/wrangler.json", JSON.stringify(config, null, 2) + "\n", {
+const configPath = `${deployDir}/wrangler.json`;
+writeFileSync(configPath, JSON.stringify(config, null, 2) + "\n", {
   mode: 0o600,
 });
 function run(command: string, args: string[]) {
@@ -118,7 +150,7 @@ function run(command: string, args: string[]) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 run("bunx", ["vite", "build", "--mode", "private"]);
-const builtPath = ".deploy/dist/server/wrangler.json";
+const builtPath = `${deployDir}/dist/server/wrangler.json`;
 assertDeploymentTarget(config, JSON.parse(readFileSync(builtPath, "utf8")));
 run("bun", ["run", "check:client-secrets", "--private"]);
 run("bun", ["run", "check:public"]);

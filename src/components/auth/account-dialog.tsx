@@ -23,6 +23,7 @@ export function AccountDialog({
   onOpenChange,
   teacher,
   hasPassword,
+  passwordAuthEnabled,
   emailSettings,
   section = "account",
 }: {
@@ -30,6 +31,7 @@ export function AccountDialog({
   onOpenChange: (open: boolean) => void;
   teacher: Teacher;
   hasPassword: boolean;
+  passwordAuthEnabled: boolean;
   emailSettings: Awaited<ReturnType<typeof getEmailDeliverySettings>>;
   section?: AccountSection;
 }) {
@@ -90,7 +92,7 @@ export function AccountDialog({
           const target =
             section === "email"
               ? emailSection.current
-              : section === "password"
+              : section === "password" && passwordAuthEnabled
                 ? passwordSection.current
                 : null;
           const field = target?.querySelector<HTMLElement>(
@@ -110,71 +112,73 @@ export function AccountDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="dialog-scroll">
-          <form onSubmit={submit} ref={passwordSection}>
-            <fieldset disabled={busy} className="space-y-4">
-              <h3 className="text-sm font-bold">
-                {hasPassword
-                  ? "Change your password"
-                  : "Add email and password sign-in"}
-              </h3>
-              {hasPassword && (
+          {passwordAuthEnabled && (
+            <form onSubmit={submit} ref={passwordSection}>
+              <fieldset disabled={busy} className="space-y-4">
+                <h3 className="text-sm font-bold">
+                  {hasPassword
+                    ? "Change your password"
+                    : "Add email and password sign-in"}
+                </h3>
+                {hasPassword && (
+                  <div className="space-y-2">
+                    <Label htmlFor="current-password">Current password</Label>
+                    <Input
+                      id="current-password"
+                      name="currentPassword"
+                      type="password"
+                      autoComplete="current-password"
+                      required
+                    />
+                  </div>
+                )}
                 <div className="space-y-2">
-                  <Label htmlFor="current-password">Current password</Label>
+                  <Label htmlFor="new-password">New password</Label>
                   <Input
-                    id="current-password"
-                    name="currentPassword"
+                    id="new-password"
+                    name="newPassword"
                     type="password"
-                    autoComplete="current-password"
+                    autoComplete="new-password"
+                    minLength={12}
+                    maxLength={128}
                     required
                   />
                 </div>
-              )}
-              <div className="space-y-2">
-                <Label htmlFor="new-password">New password</Label>
-                <Input
-                  id="new-password"
-                  name="newPassword"
-                  type="password"
-                  autoComplete="new-password"
-                  minLength={12}
-                  maxLength={128}
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="confirm-password">Confirm new password</Label>
-                <Input
-                  id="confirm-password"
-                  name="confirmPassword"
-                  type="password"
-                  autoComplete="new-password"
-                  minLength={12}
-                  maxLength={128}
-                  required
-                />
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Use 12–128 characters. Keep your password unique to this
-                account.
-              </p>
-              <p className="form-error" role="alert">
-                {error}
-              </p>
-              {saved && (
-                <p
-                  className="flex items-center gap-2 text-sm text-green-800"
-                  role="status"
-                >
-                  <Check size={16} />
-                  Password saved.
+                <div className="space-y-2">
+                  <Label htmlFor="confirm-password">Confirm new password</Label>
+                  <Input
+                    id="confirm-password"
+                    name="confirmPassword"
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={12}
+                    maxLength={128}
+                    required
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Use 12–128 characters. Keep your password unique to this
+                  account.
                 </p>
-              )}
-              <Button type="submit">
-                {busy && <LoaderCircle size={16} className="animate-spin" />}
-                Save password
-              </Button>
-            </fieldset>
-          </form>
+                <p className="form-error" role="alert">
+                  {error}
+                </p>
+                {saved && (
+                  <p
+                    className="flex items-center gap-2 text-sm text-green-800"
+                    role="status"
+                  >
+                    <Check size={16} />
+                    Password saved.
+                  </p>
+                )}
+                <Button type="submit">
+                  {busy && <LoaderCircle size={16} className="animate-spin" />}
+                  Save password
+                </Button>
+              </fieldset>
+            </form>
+          )}
           <div ref={emailSection}>
             {emailSettings.canManage ? (
               <EmailDeliveryForm initial={emailSettings} />

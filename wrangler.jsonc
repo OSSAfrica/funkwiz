@@ -7,6 +7,19 @@
   "observability": {
     "enabled": true,
   },
+  // Quiz AI is invoked only on explicit teacher action. Configure Workers AI
+  // or a provider/model plus AI Gateway BYOK in this installation's account.
+  "ai": {
+    "binding": "AI",
+  },
+  "vars": {
+    "QUIZ_AI_ENABLED": "true",
+    "QUIZ_AI_MODEL": "@cf/qwen/qwen3.8-27b",
+    // Zero leaves generation unlimited (20 per workspace in Hosted mode); use a positive number for a daily cap.
+    "QUIZ_AI_DAILY_LIMIT": "0",
+    // Leave empty for Workers AI directly; set a gateway ID for AI Gateway.
+    "QUIZ_AI_GATEWAY_ID": "",
+  },
   "upload_source_maps": true,
   // Optional Cloudflare Email: see docs/AUTH.md before adding a send_email binding.
   "d1_databases": [

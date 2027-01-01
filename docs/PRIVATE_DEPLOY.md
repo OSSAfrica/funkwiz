@@ -7,6 +7,10 @@ production configuration, resource IDs, secrets, logs and build output belong in
 the Git-ignored `.deploy/` directory. The deploy button continues to provision a
 separate installation for each person using the public template.
 
+For multiple installations, set `FUNKWIZ_DEPLOY_DIR` to a directory beneath
+`.deploy/` (for example `.deploy/official-hosted`). This keeps each target,
+secret set and build output separate. The default remains `.deploy/`.
+
 ## Private target
 
 Authenticate using `bunx wrangler login`. Create a D1 database in your intended
@@ -23,6 +27,11 @@ Cloudflare account, then create `.deploy/target.json` with your own values:
 }
 ```
 
+For a Cloudflare-managed Worker custom domain, include a `customDomain` field
+matching the origin hostname, for example `"customDomain": "quiz.example.com"`.
+The private deploy creates the custom domain and DNS binding through Wrangler;
+the zone must belong to the configured Cloudflare account.
+
 Never force-add this directory to Git. Do not paste the generated secrets into an
 issue, pull request or chat. A custom domain can be used after it is configured
 for your Worker; its HTTPS origin must match the target and authentication settings.
@@ -34,9 +43,10 @@ bun run deploy:private:dry-run
 bun run deploy:private
 ```
 
-Both commands generate `.deploy/wrangler.json` from the current public template,
-substituting your private target. They build into `.deploy/dist/`, leaving the
-public `dist/` separate. The first run creates `.deploy/secrets.json` containing
+Both commands generate `wrangler.json` in the selected deployment directory from
+the current public template, substituting your private target. They build into
+that directory's `dist/`, leaving the public `dist/` separate. The first run
+creates `secrets.json` containing
 the teacher email, app origin and two independent random secrets. Existing secrets
 are preserved, and a target/settings mismatch stops the command for review.
 If a public template supplies a variable with the same name as a private secret,
@@ -73,10 +83,38 @@ in your own terminal:
 bun run setup:code --production
 ```
 
+For a non-default deployment directory, pass the same `FUNKWIZ_DEPLOY_DIR` value
+to the setup command.
+
 Store this code in a password manager. It also enables password recovery and is
 different from your local development code. No local accounts, quizzes or reports
 are uploaded by deployment; import quiz JSON through the teacher interface as needed.
 Google and email remain optional and require separate configuration.
+
+## Enable hosted SaaS signup
+
+The public `funkwiz.ossafrica.org` deployment starts in owner-only Personal mode.
+To enable hosted signup, create a Google OAuth web client with this authorized
+redirect URI:
+
+```text
+https://funkwiz.ossafrica.org/api/auth/callback/google
+```
+
+Add `FUNKWIZ_MODE`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET` to the
+ignored `.deploy/official-hosted/secrets.json`, then deploy that target:
+
+```sh
+FUNKWIZ_DEPLOY_DIR=.deploy/official-hosted bun run deploy:private
+```
+
+In hosted mode, verified Google sign-in creates a Free tenant and its private
+owner workspace. Hosted accounts use Google only. Personal and School
+deployments retain their existing password and setup-code flows. Hosted signup
+is not enabled until real Google OAuth credentials are configured and this
+deployment is updated. Each workspace gets 20 AI drafts per UTC day unless
+`QUIZ_AI_DAILY_LIMIT` sets another positive limit; there is no installation-wide
+cap, so also watch provider spending. Billing and paid-plan limits remain future work.
 
 ## Before pushing source
 

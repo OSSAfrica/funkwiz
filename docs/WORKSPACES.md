@@ -7,6 +7,12 @@ School mode is an opt-in experience for a school/team operating its own Funkwiz
 installation. It adds invited teacher accounts, multiple workspaces and scoped roles.
 Students still join games by code or QR without choosing a workspace or creating an account.
 
+The hosted SaaS uses the same workspace boundaries. Teachers self-register with
+a verified Google account, then receive a Free tenant with a private owner
+workspace. Hosted users can invite team members; GitHub sign-in, billing and paid
+plan enforcement are not available yet. Self-hosted Personal and School modes
+keep their current setup and invitation rules.
+
 ## Choose a new deployment
 
 Use the **School / organization** button in the [deployment guide](DEPLOY.md).

@@ -8,9 +8,11 @@ import { account, user } from "@/db/schema";
 import {
   authConfigured,
   googleProvider,
+  hostedMode,
   resetEmailConfigured,
   teacherEmail,
   schoolMode,
+  workspaceMode,
 } from "./auth-policy";
 import {
   createAuth,
@@ -38,7 +40,16 @@ export const getLoginOptions = createServerFn({ method: "GET" }).handler(
         configured: false,
         googleEnabled: false,
         registrationOpen: false,
-        school: schoolMode(env),
+        school: workspaceMode(env),
+        hosted: hostedMode(env),
+      };
+    if (hostedMode(env))
+      return {
+        configured: true,
+        googleEnabled: Boolean(googleProvider(env)),
+        registrationOpen: Boolean(googleProvider(env)),
+        school: true,
+        hosted: true,
       };
     const existing = await database()
       .select({ id: user.id })
@@ -48,6 +59,7 @@ export const getLoginOptions = createServerFn({ method: "GET" }).handler(
     return {
       configured: true,
       school: schoolMode(env),
+      hosted: false,
       googleEnabled: Boolean(googleProvider(env)),
       registrationOpen:
         !existing && (env.TEACHER_SETUP_TOKEN?.length ?? 0) >= 32,
@@ -66,6 +78,7 @@ export const getPasswordStatus = createServerFn({ method: "GET" }).handler(
         (account) =>
           account.provider === "credential" && Boolean(account.password),
       ),
+      passwordAuthEnabled: !hostedMode(env),
     };
   },
 );
@@ -83,6 +96,8 @@ export const addPassword = createServerFn({ method: "POST" })
     return { password: value.password };
   })
   .handler(async ({ data }) => {
+    if (hostedMode(env))
+      throw new Error("Hosted accounts currently use Google sign-in.");
     const headers = getRequestHeaders();
     const teacher = await requireTeacher(headers);
     await createAuth().api.setPassword({
@@ -95,7 +110,7 @@ export const addPassword = createServerFn({ method: "POST" })
 
 export const getRecoveryOptions = createServerFn({ method: "GET" }).handler(
   async () => ({
-    configured: authConfigured(env),
+    configured: authConfigured(env) && !hostedMode(env),
     school: schoolMode(env),
     setupCodeEnabled:
       authConfigured(env) && (env.TEACHER_SETUP_TOKEN?.length ?? 0) >= 32,

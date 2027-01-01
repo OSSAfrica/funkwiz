@@ -18,6 +18,7 @@ import { authClient } from "@/lib/auth-client";
 
 type LoginOptions = {
   school?: boolean;
+  hosted?: boolean;
   configured: boolean;
   googleEnabled: boolean;
   registrationOpen: boolean;
@@ -29,12 +30,14 @@ export function SignInScreen({
   options: LoginOptions;
   oauthError: boolean;
 }) {
-  const copy = accountCopy(Boolean(options.school));
+  const copy = accountCopy(Boolean(options.school), Boolean(options.hosted));
   const [setup, setSetup] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(
     oauthError
-      ? "Google sign-in did not complete. Try again with your teacher account, or use your password."
+      ? options.hosted
+        ? "Google sign-in did not complete. Please try again."
+        : "Google sign-in did not complete. Try again with your teacher account, or use your password."
       : "",
   );
   const router = useRouter();
@@ -111,14 +114,25 @@ export function SignInScreen({
         <p>{setup ? copy.setupDescription : copy.signInDescription}</p>
         {!options.configured ? (
           <div className="auth-setup-note">
-            <strong>Your workspace needs its first setup.</strong>
+            <strong>
+              {options.hosted
+                ? "Google sign-in is not configured yet."
+                : "Your workspace needs its first setup."}
+            </strong>
             <p>
-              Configure the teacher email, authentication URL, and private
-              secrets on the server, then restart the app.
+              {options.hosted
+                ? "The hosted service is being prepared. Please try again later."
+                : "Configure the teacher email, authentication URL, and private secrets on the server, then restart the app."}
             </p>
           </div>
         ) : (
           <>
+            {options.hosted && (
+              <p className="auth-field-help">
+                Sign in or create a free teacher account with Google. Your
+                private classroom workspace is created automatically.
+              </p>
+            )}
             {options.googleEnabled && (
               <>
                 <Button
@@ -132,25 +146,34 @@ export function SignInScreen({
                   </span>
                   Continue with Google
                 </Button>
-                <div className="auth-divider">
-                  <span>or use your email</span>
-                </div>
+                {!options.hosted && (
+                  <div className="auth-divider">
+                    <span>or use your email</span>
+                  </div>
+                )}
               </>
             )}
-            <form onSubmit={submit} className="auth-form" aria-busy={busy}>
-              <CredentialFields
-                setup={setup}
-                school={Boolean(options.school)}
-                busy={busy}
-                error={error}
-              />
-            </form>
-            {!setup && (
+            {options.hosted && error && (
+              <p role="alert" className="form-error">
+                {error}
+              </p>
+            )}
+            {!options.hosted && (
+              <form onSubmit={submit} className="auth-form" aria-busy={busy}>
+                <CredentialFields
+                  setup={setup}
+                  school={Boolean(options.school)}
+                  busy={busy}
+                  error={error}
+                />
+              </form>
+            )}
+            {!setup && !options.hosted && (
               <p className="auth-mode-switch">
                 <Link to="/forgot-password">Forgot your password?</Link>
               </p>
             )}
-            {options.registrationOpen && (
+            {options.registrationOpen && !options.hosted && (
               <p className="auth-mode-switch">
                 {setup ? "Already have your account?" : "First time here?"}
                 <button
@@ -167,9 +190,13 @@ export function SignInScreen({
             <AccountSetupNotes
               setup={setup}
               school={Boolean(options.school)}
-              googleSetup={options.googleEnabled && options.registrationOpen}
+              googleSetup={
+                !options.hosted &&
+                options.googleEnabled &&
+                options.registrationOpen
+              }
             />
-            {!setup && (
+            {!setup && !options.hosted && (
               <p className="auth-private-note">
                 <LockKeyhole size={13} />
                 {copy.signInNote}

@@ -18,7 +18,12 @@ export const Route = createFileRoute("/accept-invite")({
       getTeacher(),
       getLoginOptions(),
     ]);
-    return { invitation, teacher, googleEnabled: options.googleEnabled };
+    return {
+      invitation,
+      teacher,
+      googleEnabled: options.googleEnabled,
+      hosted: Boolean(options.hosted),
+    };
   },
   head: ({ match }) => {
     const head = socialHead("teacher", match.context.siteOrigin);

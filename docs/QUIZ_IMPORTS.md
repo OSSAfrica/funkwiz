@@ -2,9 +2,10 @@
 
 [Documentation index](README.md) · [Teacher guide](TEACHER_GUIDE.md)
 
-Funkwiz currently imports **one quiz as JSON**. CSV import, direct PDF/Word import
-and automatic extraction are not implemented. You can prepare a question set in
-another tool, but it must match the format below and be reviewed before saving.
+Funkwiz currently imports **one quiz as JSON**. You can also provide lesson
+material as pasted text or supported files to create an editable AI draft. You
+can prepare a quiz question set in another tool, but it must match the format
+below and be reviewed before saving.
 
 ## Format
 
@@ -47,27 +48,41 @@ Download or copy the [two-question example](quiz-import-example.json) as a start
 point. IDs and timestamps are not required: importing creates fresh quiz/question
 IDs and a new account draft rather than overwriting an existing quiz.
 
-## Ask an AI tool to prepare your quiz
+## Generate a draft from source material
+
+Open **Import → Create with AI** and paste at least 40 characters of source
+material or attach one or more files. Supported sources are PDF, DOCX, XLSX, XLS,
+CSV, TSV, TXT, Markdown and up to four images. Extracted text is limited to
+24,000 characters. Files are limited to 10 MB each and 20 MB total; PDFs are
+limited to 50 pages. Images are compressed before sending. Choose the audience,
+question count and difficulty, then select **Generate quiz draft**. Video files
+are not accepted.
+
+Funkwiz extracts document text in the browser. The selected text and images are
+sent to the AI provider configured for this installation and are not stored by
+Funkwiz. Scanned PDFs need selectable text; OCR is not built in. The model returns a structured draft which
+Funkwiz validates against the quiz rules. The quiz opens in the editor; review
+every question and correct answer before saving. The model is instructed to use
+only supported facts in the source, but teachers remain responsible for checking
+the generated material.
+
+Operators can use Workers AI directly or configure an AI Gateway model. The
+installation operator's Cloudflare account pays for Workers AI use; with AI
+Gateway BYOK, the upstream provider account pays for model use. See the
+[deployment guide](DEPLOY.md#ai-quiz-generation) for configuration and local
+development billing notes.
+
+## Use an external AI tool
 
 Open **Import → AI prompt** and choose **Copy AI prompt**. The prompt includes the
-same sample JSON as the import form and the validation rules above. Replace its
-bracketed instructions with your topic, learner level, question count (1–100),
-language and timing (5–300 seconds per question).
+same sample JSON and validation rules as the import form. Replace its bracketed
+instructions with your topic, learner level, question count, language and timing.
 
-Paste it into your preferred AI tool. For a document-based quiz, attach the
-PDF/Word file in that tool or paste readable source text alongside the prompt.
-Ask it to use that material; if it cannot access the attachment, provide text.
-For a topic-based quiz, a topic such as “photosynthesis for ages 11–13” is enough.
-
-The prompt requests a single JSON object without code fences and reminds the AI
-that answer indexes start at zero. Bring its response back to **Import JSON**,
-then review every question and correct answer before saving. The prompt is
-separate from the JSON: do not paste the prompt into the quiz JSON field or add
-it as a JSON property.
-
-Funkwiz does not call an AI service or send the document anywhere. You choose
-what to provide to your external AI tool. If automatic clipboard access is
-unavailable, the app selects the prompt so you can copy it manually.
+Paste it into your preferred AI tool. You can attach a document in that tool or
+paste readable source text. The prompt requests one JSON object; bring its response
+back to **Import JSON**, then review every question and correct answer before
+saving. This external prompt workflow sends nothing to an AI provider from Funkwiz.
+If clipboard access is unavailable, the app selects the prompt so you can copy it.
 
 [![Import dialog with an AI prompt tab, copy button and the ready-to-use prompt with example JSON.](screenshots/ai-import.jpg)](screenshots/ai-import.jpg)
 

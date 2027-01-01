@@ -17,11 +17,13 @@ export function WorkspaceInvitationScreen({
   teacher,
   token,
   googleEnabled,
+  hosted,
 }: {
   invitation: Awaited<ReturnType<typeof getWorkspaceInvitation>>;
   teacher: { email: string; name: string } | null;
   token: string;
   googleEnabled: boolean;
+  hosted: boolean;
 }) {
   const router = useRouter();
   const hydrated = useHydrated();
@@ -119,56 +121,58 @@ export function WorkspaceInvitationScreen({
                 </Button>
               </div>
             ) : (
-              <form onSubmit={submit} className="space-y-4">
-                <fieldset disabled={busy || !hydrated} className="space-y-4">
-                  {!teacher && (
-                    <>
-                      {!invitation.registered && (
+              !hosted && (
+                <form onSubmit={submit} className="space-y-4">
+                  <fieldset disabled={busy || !hydrated} className="space-y-4">
+                    {!teacher && (
+                      <>
+                        {!invitation.registered && (
+                          <div className="space-y-2">
+                            <Label htmlFor="invited-name">Your name</Label>
+                            <Input
+                              id="invited-name"
+                              name="name"
+                              required
+                              maxLength={100}
+                              autoComplete="name"
+                            />
+                          </div>
+                        )}
                         <div className="space-y-2">
-                          <Label htmlFor="invited-name">Your name</Label>
+                          <Label htmlFor="invited-password">
+                            {invitation.registered
+                              ? "Password"
+                              : "Choose a password"}
+                          </Label>
                           <Input
-                            id="invited-name"
-                            name="name"
+                            id="invited-password"
+                            type="password"
+                            name="password"
                             required
-                            maxLength={100}
-                            autoComplete="name"
+                            minLength={invitation.registered ? undefined : 12}
+                            maxLength={128}
+                            autoComplete={
+                              invitation.registered
+                                ? "current-password"
+                                : "new-password"
+                            }
                           />
                         </div>
-                      )}
-                      <div className="space-y-2">
-                        <Label htmlFor="invited-password">
-                          {invitation.registered
-                            ? "Password"
-                            : "Choose a password"}
-                        </Label>
-                        <Input
-                          id="invited-password"
-                          type="password"
-                          name="password"
-                          required
-                          minLength={invitation.registered ? undefined : 12}
-                          maxLength={128}
-                          autoComplete={
-                            invitation.registered
-                              ? "current-password"
-                              : "new-password"
-                          }
-                        />
-                      </div>
-                    </>
-                  )}
-                  <Button type="submit" className="w-full">
-                    {busy
-                      ? "Joining…"
-                      : teacher
-                        ? "Accept invitation"
-                        : invitation.registered
-                          ? "Sign in and join workspace"
-                          : "Create account and join workspace"}
-                    <ArrowRight size={17} />
-                  </Button>
-                </fieldset>
-              </form>
+                      </>
+                    )}
+                    <Button type="submit" className="w-full">
+                      {busy
+                        ? "Joining…"
+                        : teacher
+                          ? "Accept invitation"
+                          : invitation.registered
+                            ? "Sign in and join workspace"
+                            : "Create account and join workspace"}
+                      <ArrowRight size={17} />
+                    </Button>
+                  </fieldset>
+                </form>
+              )
             )}
             {!teacher && googleEnabled && (
               <Button
@@ -192,7 +196,9 @@ export function WorkspaceInvitationScreen({
                   }
                 }}
               >
-                Continue with Google
+                {hosted
+                  ? "Continue with Google and join workspace"
+                  : "Continue with Google"}
               </Button>
             )}
             {error && (
