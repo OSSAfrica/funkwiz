@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ownKeySchema } from "./own-key";
 
 export const quizDraftOutputSchema = z.object({
   title: z.string().min(1).max(120),
@@ -31,6 +32,7 @@ export const generateQuizDraftInputSchema = z
     audience: z.string().trim().max(120).default("General learners"),
     questionCount: z.number().int().min(1).max(20),
     difficulty: z.enum(["introductory", "intermediate", "challenging"]),
+    ownKey: ownKeySchema.optional(),
   })
   .refine(
     ({ sourceText, images }) =>
@@ -46,6 +48,27 @@ export const generateQuizDraftInputSchema = z
 export type GenerateQuizDraftInput = z.infer<
   typeof generateQuizDraftInputSchema
 >;
+
+/** What the model is asked, in the same words whichever provider answers. */
+export function quizDraftRequest({
+  audience,
+  questionCount,
+  difficulty,
+  sourceText,
+  images,
+}: GenerateQuizDraftInput) {
+  return {
+    text: JSON.stringify({
+      audience,
+      questionCount,
+      difficulty,
+      sourceMaterial:
+        sourceText || "Use the attached image as source material.",
+      attachedImageNames: images.map((image) => image.name),
+    }),
+    images,
+  };
+}
 
 export function quizDraftSystemPrompt() {
   return `You create accurate, classroom-ready multiple-choice quizzes from the source material supplied by a teacher.
