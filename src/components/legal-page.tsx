@@ -16,7 +16,7 @@ export function LegalPage({
   return (
     <main className="help-page">
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <Link to="/login" search={{}} aria-label="Funkwiz sign-in">
+        <Link to="/" aria-label="Funkwiz home">
           <LiveBrand />
         </Link>
         <nav className="flex gap-4 text-sm font-bold" aria-label="Policies">

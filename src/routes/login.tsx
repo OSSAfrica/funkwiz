@@ -18,8 +18,10 @@ function oauthErrorFrom(value: unknown): OAuthError | undefined {
 export const Route = createFileRoute("/login")({
   validateSearch: (
     search: Record<string, unknown>,
-  ): { error?: OAuthError } => ({
+  ): { error?: OAuthError; create?: boolean } => ({
     error: oauthErrorFrom(search.error),
+    // The homepage links straight to the new-account form.
+    create: search.create === true || undefined,
   }),
   beforeLoad: async () => {
     if (await getTeacher()) throw redirect({ to: "/" });
@@ -30,6 +32,12 @@ export const Route = createFileRoute("/login")({
 });
 function Login() {
   const options = Route.useLoaderData();
-  const { error } = Route.useSearch();
-  return <SignInScreen options={options} oauthError={error} />;
+  const { error, create } = Route.useSearch();
+  return (
+    <SignInScreen
+      options={options}
+      oauthError={error}
+      creating={create && options.hosted}
+    />
+  );
 }
