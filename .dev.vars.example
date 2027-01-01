@@ -10,6 +10,9 @@ TEACHER_SETUP_TOKEN=
 # Optional integrations: uncomment only the settings you need after first deploy.
 # GOOGLE_CLIENT_ID=
 # GOOGLE_CLIENT_SECRET=
+# Hosted mode only
+# GITHUB_CLIENT_ID=
+# GITHUB_CLIENT_SECRET=
 
 # Password reset email: saved teacher selection overrides this deployment default.
 # AUTH_EMAIL_PROVIDER=resend

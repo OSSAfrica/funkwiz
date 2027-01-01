@@ -19,6 +19,7 @@ export type SocialPage =
   | "teacher"
   | "recovery"
   | "reset"
+  | "verify"
   | "host"
   | "play"
   | "report"
@@ -79,6 +80,13 @@ const pages: Record<
       "Choose a fresh password and get back to your Funkwiz classroom.",
     image: "teacher",
     path: "/forgot-password",
+    robots: "noindex, nofollow, noarchive",
+  },
+  verify: {
+    title: "Confirm your email | Funkwiz",
+    description: "One quick step before your first Funkwiz classroom quiz.",
+    image: "teacher",
+    path: "/login",
     robots: "noindex, nofollow, noarchive",
   },
   host: {

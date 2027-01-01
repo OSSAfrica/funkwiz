@@ -18,6 +18,7 @@ import { AuthLayout } from "./auth-layout";
 
 type Options = {
   school?: boolean;
+  hosted?: boolean;
   configured: boolean;
   setupCodeEnabled: boolean;
   emailEnabled: boolean;
@@ -114,7 +115,7 @@ function EmailSent({
   return (
     <RecoveryCard
       title="Check your inbox."
-      description="If this is your teacher email, a reset link is on its way. Check your spam folder too."
+      description="If this email has an account, a reset link is on its way. Check your spam folder too."
       success
     >
       <p className="auth-field-help">
@@ -189,45 +190,51 @@ export function PasswordRecovery({ options }: { options: Options }) {
     <RecoveryCard
       title="Let’s get you back in."
       description={
-        options.school
-          ? "Teachers recover by email. The private setup code is only for the installation owner."
-          : "Use your private setup code, or ask for a password reset link by email."
+        options.hosted
+          ? "Enter your email and we’ll send a link to choose a new password."
+          : options.school
+            ? "Teachers recover by email. The private setup code is only for the installation owner."
+            : "Use your private setup code, or ask for a password reset link by email."
       }
     >
       {!options.configured ||
       (!options.setupCodeEnabled && !options.emailEnabled) ? (
         <p className="auth-setup-note">
-          Password recovery needs to be configured for this workspace.
+          {options.hosted
+            ? "This service does not use passwords. Go back and continue with your usual provider."
+            : "Password recovery needs to be configured for this workspace."}
         </p>
       ) : (
         <>
-          <Tabs
-            value={method}
-            onValueChange={(value) => {
-              setMethod(value);
-              setError("");
-            }}
-          >
-            <TabsList className="grid w-full grid-cols-2 mb-5">
-              <TabsTrigger
-                value="setup"
-                className="gap-1.5 px-2 text-xs sm:text-sm"
-                disabled={busy || !options.setupCodeEnabled}
-              >
-                <KeyRound size={15} />
-                Private setup code
-              </TabsTrigger>
-              <TabsTrigger
-                value="email"
-                className="gap-1.5 px-2 text-xs sm:text-sm"
-                disabled={busy || !options.emailEnabled}
-              >
-                <Mail size={15} />
-                Email link
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-          {!options.emailEnabled && (
+          {!options.hosted && (
+            <Tabs
+              value={method}
+              onValueChange={(value) => {
+                setMethod(value);
+                setError("");
+              }}
+            >
+              <TabsList className="grid w-full grid-cols-2 mb-5">
+                <TabsTrigger
+                  value="setup"
+                  className="gap-1.5 px-2 text-xs sm:text-sm"
+                  disabled={busy || !options.setupCodeEnabled}
+                >
+                  <KeyRound size={15} />
+                  Private setup code
+                </TabsTrigger>
+                <TabsTrigger
+                  value="email"
+                  className="gap-1.5 px-2 text-xs sm:text-sm"
+                  disabled={busy || !options.emailEnabled}
+                >
+                  <Mail size={15} />
+                  Email link
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          )}
+          {!options.hosted && !options.emailEnabled && (
             <p className="auth-field-help mb-5">
               Email reset is available once email sending is configured. You can
               use your private setup code now.

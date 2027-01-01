@@ -8,8 +8,10 @@ import { account, user } from "@/db/schema";
 import { ownPhoto } from "./avatar";
 import {
   authConfigured,
+  githubProvider,
   googleProvider,
   hostedMode,
+  passwordAuthEnabled,
   resetEmailConfigured,
   teacherEmail,
   schoolMode,
@@ -41,6 +43,8 @@ export const getLoginOptions = createServerFn({ method: "GET" }).handler(
       return {
         configured: false,
         googleEnabled: false,
+        githubEnabled: false,
+        passwordEnabled: false,
         registrationOpen: false,
         school: workspaceMode(env),
         hosted: hostedMode(env),
@@ -49,7 +53,9 @@ export const getLoginOptions = createServerFn({ method: "GET" }).handler(
       return {
         configured: true,
         googleEnabled: Boolean(googleProvider(env)),
-        registrationOpen: Boolean(googleProvider(env)),
+        githubEnabled: Boolean(githubProvider(env)),
+        passwordEnabled: passwordAuthEnabled(env),
+        registrationOpen: true,
         school: true,
         hosted: true,
       };
@@ -63,6 +69,8 @@ export const getLoginOptions = createServerFn({ method: "GET" }).handler(
       school: schoolMode(env),
       hosted: false,
       googleEnabled: Boolean(googleProvider(env)),
+      githubEnabled: false,
+      passwordEnabled: true,
       registrationOpen:
         !existing && (env.TEACHER_SETUP_TOKEN?.length ?? 0) >= 32,
     };
@@ -80,7 +88,7 @@ export const getPasswordStatus = createServerFn({ method: "GET" }).handler(
         (account) =>
           account.provider === "credential" && Boolean(account.password),
       ),
-      passwordAuthEnabled: !hostedMode(env),
+      passwordAuthEnabled: passwordAuthEnabled(env),
     };
   },
 );
@@ -98,8 +106,8 @@ export const addPassword = createServerFn({ method: "POST" })
     return { password: value.password };
   })
   .handler(async ({ data }) => {
-    if (hostedMode(env))
-      throw new Error("Hosted accounts currently use Google sign-in.");
+    if (!passwordAuthEnabled(env))
+      throw new Error("Password sign-in is not available on this service.");
     const headers = getRequestHeaders();
     const teacher = await requireTeacher(headers);
     await createAuth().api.setPassword({
@@ -112,10 +120,13 @@ export const addPassword = createServerFn({ method: "POST" })
 
 export const getRecoveryOptions = createServerFn({ method: "GET" }).handler(
   async () => ({
-    configured: authConfigured(env) && !hostedMode(env),
+    configured: authConfigured(env) && passwordAuthEnabled(env),
     school: schoolMode(env),
+    hosted: hostedMode(env),
     setupCodeEnabled:
-      authConfigured(env) && (env.TEACHER_SETUP_TOKEN?.length ?? 0) >= 32,
+      !hostedMode(env) &&
+      authConfigured(env) &&
+      (env.TEACHER_SETUP_TOKEN?.length ?? 0) >= 32,
     emailEnabled:
       authConfigured(env) &&
       resetEmailConfigured(env, await selectedEmailProvider(env)),

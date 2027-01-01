@@ -5,10 +5,12 @@ export default function WelcomeEmail({
   name = "Curious Teacher",
   workspaceUrl = "https://quiz.example.com",
   setupCodeRecovery = true,
+  hosted = false,
 }: {
   name?: string;
   workspaceUrl?: string;
   setupCodeRecovery?: boolean;
+  hosted?: boolean;
 } = {}) {
   return (
     <EmailLayout
@@ -29,7 +31,9 @@ export default function WelcomeEmail({
       <Text>
         {setupCodeRecovery
           ? "Keep your private teacher setup code somewhere safe. It can help you recover your account, and should never be shared with students."
-          : "Use your teacher email to request password recovery if you need it. Contact your installation owner if recovery email is unavailable."}
+          : hosted
+            ? "Sign in the same way next time. If you use a password and forget it, you can reset it from the sign-in page."
+            : "Use your teacher email to request password recovery if you need it. Contact your installation owner if recovery email is unavailable."}
       </Text>
     </EmailLayout>
   );

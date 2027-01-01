@@ -446,7 +446,9 @@ export const getWorkspaceInvitation = createServerFn({ method: "GET" })
       email: row.email,
       role: row.role,
       workspace: row.workspace,
-      registered: Boolean(registered),
+      // The link holder may not own the address, so a public service must not
+      // reveal whether it has an account.
+      registered: !hostedMode(env) && Boolean(registered),
     };
   });
 export const acceptWorkspaceInvitation = createServerFn({ method: "POST" })

@@ -22,6 +22,8 @@ export const Route = createFileRoute("/accept-invite")({
       invitation,
       teacher,
       googleEnabled: options.googleEnabled,
+      githubEnabled: options.githubEnabled,
+      passwordEnabled: options.passwordEnabled,
       hosted: Boolean(options.hosted),
     };
   },

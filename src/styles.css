@@ -1963,6 +1963,9 @@ button:active:not(:disabled) {
   font-weight: 700;
   box-shadow: none;
 }
+.google-button + .google-button {
+  margin-top: 12px;
+}
 .google-letter {
   font-size: 19px;
   font-weight: 900;

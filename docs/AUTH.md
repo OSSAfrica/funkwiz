@@ -4,8 +4,8 @@
 
 Personal mode is the default for an individual installation. School mode is
 invite-only for a team running its own installation. Hosted mode is for the
-public SaaS: teachers sign up with verified Google accounts and receive an
-isolated workspace. See [workspaces](WORKSPACES.md) for memberships and roles.
+public SaaS: teachers sign up with Google, GitHub or a confirmed email and
+password, and receive an isolated workspace. See [workspaces](WORKSPACES.md) for memberships and roles.
 
 ## Local setup
 
@@ -62,13 +62,13 @@ All configuration is server-side. Do not use `VITE_` variables for these values.
 | `RESEND_API_KEY`                        | Optional Resend API key for password-reset delivery                            |
 | `AUTH_EMAIL_FROM`                       | Verified sender email address for password resets                              |
 | `GOOGLE_CLIENT_SECRET`                  | Optional matching Google OAuth client secret                                   |
+| `GITHUB_CLIENT_ID`                      | Hosted mode only: GitHub OAuth app client ID                                   |
+| `GITHUB_CLIENT_SECRET`                  | Hosted mode only: matching GitHub OAuth client secret                          |
 
-The hosted service uses `FUNKWIZ_MODE=hosted`. It requires both Google OAuth
-credentials and accepts Google sign-in only; email/password and setup-code
-recovery stay available to individually deployed installations. On first Google
-sign-in, the service creates a Free tenant and a private Owner workspace for the
-teacher. Hosted mode requires Google's verified-email claim. Billing, plan
-entitlements, and self-service email/password signup are not enabled yet.
+The hosted service uses `FUNKWIZ_MODE=hosted`. It needs at least one working
+sign-in method and shows only the configured ones: Google, GitHub, and
+email/password when email delivery is configured. See [hosted sign-in](#hosted-sign-in).
+Billing and plan entitlements are not enabled yet.
 
 Without the required URL, secret, and teacher email, sign-in fails closed and the
 login page shows a setup message. Google is enabled only when **both** Google
@@ -97,14 +97,32 @@ email address. Newly created Google users must have a verified email. Better
 Auth can link that trusted Google identity to the existing account. On an
 individual install, you can also add a password under **Teacher account**.
 
-In Hosted mode, the app origin callback is the signup entry point: any Google
-account whose provider reports a verified email can create a tenant. The first
-tenant owner is assigned the `free` plan and `owner` workspace role. Configure
-the hosted provider credentials only as Cloudflare Worker secrets; never expose
-them through `VITE_` variables. GitHub and other providers are not enabled yet.
-
 Google's real consent/callback flow requires real credentials and has not been
-tested against a live Google account.
+tested against a live Google account. The same is true of GitHub.
+
+## Hosted sign-in
+
+Each new account with a verified email gets a `free` tenant and a private
+workspace with the `owner` role. Configure credentials only as Cloudflare Worker
+secrets; never expose them through `VITE_` variables.
+
+- **Google and GitHub:** the provider must report the email as verified. For
+  GitHub, create an [OAuth app](https://github.com/settings/developers) with the
+  callback `https://YOUR_APP_ORIGIN/api/auth/callback/github`. Providers that
+  report the same verified email share one account.
+- **Email and password:** requires a configured [email provider](#configuration).
+  The deployment's `AUTH_EMAIL_PROVIDER` applies; it cannot be changed in the app.
+  A new account has no workspace or session until its email is confirmed. Links
+  last one hour and open a page with a button, so mail scanners cannot confirm
+  an account. Signing in before confirming sends a new link.
+- **Existing addresses:** signup and recovery respond the same way whether or not
+  an address has an account. Its owner receives an email with a link to choose a
+  new password.
+- **Unconfirmed signups:** Google and GitHub refuse to join an account whose email
+  was never confirmed, because someone else may have chosen its password. The
+  owner claims it through **Forgot your password?**, which replaces that password.
+- Each address receives at most five confirmation or recovery emails an hour.
+- Setup codes are not used.
 
 ## Passwords and sessions
 
@@ -116,7 +134,7 @@ tested against a live Google account.
 - Better Auth's origin/CSRF protections remain enabled. Authentication requests
   use a database-backed rate limiter and Cloudflare's connecting IP header.
 - Password recovery is available from **Forgot your password?** on the sign-in page.
-  Email verification is still a separate, unimplemented feature.
+  Email confirmation applies to Hosted mode only.
 
 ## Recover a password
 

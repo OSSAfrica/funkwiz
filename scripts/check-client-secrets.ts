@@ -28,6 +28,7 @@ const privateValues = [
   "TEACHER_SETUP_TOKEN",
   "TEACHER_EMAIL",
   "GOOGLE_CLIENT_SECRET",
+  "GITHUB_CLIENT_SECRET",
   "RESEND_API_KEY",
   "SMTP_PASSWORD",
 ].flatMap((key) =>
