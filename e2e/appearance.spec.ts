@@ -59,6 +59,10 @@ test("dark surfaces remain readable across teacher and student screens", async (
   });
   for (const button of ["Create a quiz", "Teacher account"]) {
     await page.getByRole("button", { name: button, exact: true }).click();
+    if (button === "Teacher account")
+      await page
+        .getByRole("menuitem", { name: "Account settings", exact: true })
+        .click();
     await expect(page.getByRole("dialog")).toHaveCSS(
       "background-color",
       "rgb(28, 43, 35)",

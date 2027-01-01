@@ -1,7 +1,55 @@
 import { quizId } from "./uuid";
 
-export const covers = ["space", "nature", "world", "confetti"] as const;
+export const covers = [
+  "space",
+  "nature",
+  "world",
+  "confetti",
+  "science",
+  "numbers",
+  "stories",
+  "music",
+  "art",
+  "sport",
+  "history",
+  "ocean",
+] as const;
 export type Cover = (typeof covers)[number];
+const coverWords: Partial<Record<Cover, RegExp>> = {
+  ocean: /\b(ocean|sea|seas|marine|fish|whales?|sharks?|coral|rivers?|water)\b/,
+  space:
+    /\b(space|planets?|solar|stars?|moon|galaxy|universe|astronomy|rockets?)\b/,
+  numbers:
+    /\b(maths?|mathematics|numbers?|algebra|geometry|fractions?|multiplication|equations?|statistics|percentages?)\b/,
+  science:
+    /\b(science|chemistry|physics|atoms?|cells?|biology|energy|forces?|electricity|experiments?|lab)\b/,
+  music: /\b(music|songs?|rhythm|instruments?|piano|guitar|choir|orchestra)\b/,
+  art: /\b(art|arts|paint|painting|painters?|drawing|colou?rs?|design|sculpture)\b/,
+  sport:
+    /\b(sports?|football|soccer|basketball|tennis|olympics?|athletics|cricket|rugby|fitness)\b/,
+  history:
+    /\b(history|ancient|empires?|war|wars|kings?|queens?|revolution|independence|kingdoms?|pharaohs?)\b/,
+  stories:
+    /\b(story|stories|books?|reading|novels?|poems?|poetry|grammar|spelling|vocabulary|literature|english|writing)\b/,
+  nature:
+    /\b(nature|plants?|animals?|trees?|forests?|insects?|birds?|habitats?|ecosystems?|environment|photosynthesis)\b/,
+  world:
+    /\b(world|geography|countries|country|capitals?|continents?|africa|europe|asia|maps?|flags?|climate)\b/,
+};
+/** Stable and spread out; only used to choose artwork. */
+export function artSeed(value: string) {
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index++)
+    hash = Math.imul(hash ^ value.charCodeAt(index), 16777619);
+  hash ^= hash >>> 15;
+  return Math.imul(hash, 2246822507) >>> 0;
+}
+/** Matches a cover to the topic, or varies it when the topic is unclear. */
+export function suggestCover(title: string, description = ""): Cover {
+  for (const text of [title, description].map((value) => value.toLowerCase()))
+    for (const cover of covers) if (coverWords[cover]?.test(text)) return cover;
+  return covers[artSeed(title) % covers.length];
+}
 export type Question = {
   id: string;
   prompt: string;
@@ -57,14 +105,17 @@ export const newQuestion = (): Question => ({
   correctIndex: 0,
   duration: 20,
 });
-export const newQuiz = (): Quiz => ({
-  id: quizId(),
-  title: "",
-  description: "",
-  cover: "confetti",
-  questions: [newQuestion()],
-  updatedAt: new Date().toISOString(),
-});
+export const newQuiz = (): Quiz => {
+  const id = quizId();
+  return {
+    id,
+    title: "",
+    description: "",
+    cover: covers[artSeed(id) % covers.length],
+    questions: [newQuestion()],
+    updatedAt: new Date().toISOString(),
+  };
+};
 
 // JSON imports and saved drafts share the same boundary validation.
 export function parseQuiz(value: unknown): Quiz {
@@ -145,7 +196,10 @@ export function parseQuiz(value: unknown): Quiz {
         : "",
     cover: covers.includes(data.cover as Cover)
       ? (data.cover as Cover)
-      : "confetti",
+      : suggestCover(
+          data.title,
+          typeof data.description === "string" ? data.description : "",
+        ),
     questions,
     createdAt:
       typeof data.createdAt === "string" &&

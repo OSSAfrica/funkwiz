@@ -1,7 +1,7 @@
 import { renderAccountEmail, type AccountEmail } from "@/emails/render.server";
 import { createHash } from "node:crypto";
 import { APIError } from "better-auth/api";
-import { isTeacher, type AuthSettings } from "./auth-policy";
+import { hostedMode, isTeacher, type AuthSettings } from "./auth-policy";
 import { schoolEmailAllowed } from "./school-access.server";
 import {
   emailConfigured,
@@ -10,6 +10,65 @@ import {
 } from "./email-provider";
 import { selectedEmailProvider } from "./email-settings.server";
 
+const RECIPIENT_HOURLY_LIMIT = 5;
+
+/** Hosted callers pass an existing account; other modes restrict who may join. */
+async function accountEmailAllowed(email: string, settings: AuthSettings) {
+  return hostedMode(settings) || (await schoolEmailAllowed(email, settings));
+}
+
+/** Public forms must not let anyone flood somebody else's inbox. */
+async function withinRecipientLimit(settings: AuthSettings, email: string) {
+  if (!hostedMode(settings) || !settings.DB) return true;
+  const key = `mail:${createHash("sha256").update(email.trim().toLowerCase()).digest("hex")}`;
+  const now = Date.now();
+  const windowStart = now - 60 * 60_000;
+  const row = await settings.DB.prepare(
+    `INSERT INTO rate_limit (id, key, count, last_request) VALUES (?, ?, 1, ?)
+     ON CONFLICT(key) DO UPDATE SET
+       count = CASE WHEN rate_limit.last_request <= ? THEN 1 ELSE rate_limit.count + 1 END,
+       last_request = CASE WHEN rate_limit.last_request <= ? THEN excluded.last_request ELSE rate_limit.last_request END
+     WHERE rate_limit.last_request <= ? OR rate_limit.count < ?
+     RETURNING count`,
+  )
+    .bind(
+      crypto.randomUUID(),
+      key,
+      now,
+      windowStart,
+      windowStart,
+      windowStart,
+      RECIPIENT_HOURLY_LIMIT,
+    )
+    .first();
+  return Boolean(row);
+}
+
+/** Sends a confirmation link, or a recovery link when the address is taken. */
+export async function sendSignUpEmail(
+  settings: AuthSettings,
+  email: string,
+  message: Extract<AccountEmail, { kind: "verify-email" | "account-exists" }>,
+) {
+  if (!(await withinRecipientLimit(settings, email))) return;
+  try {
+    const provider = await selectedEmailProvider(settings);
+    if (!emailConfigured(settings, provider))
+      throw new Error("Email provider is not configured");
+    await deliverEmail(
+      settings,
+      email,
+      await renderAccountEmail(message),
+      provider,
+      `${message.kind}:${crypto.randomUUID()}`,
+    );
+  } catch {
+    throw new APIError("SERVICE_UNAVAILABLE", {
+      message: "The email could not be sent. Please try again later.",
+    });
+  }
+}
+
 export async function sendResetEmail(
   settings: AuthSettings,
   email: string,
@@ -17,7 +76,8 @@ export async function sendResetEmail(
   token: string,
   provider?: EmailProvider | null,
 ) {
-  if (!(await schoolEmailAllowed(email, settings))) return;
+  if (!(await accountEmailAllowed(email, settings))) return;
+  if (!(await withinRecipientLimit(settings, email))) return;
   const selected =
     provider === undefined ? await selectedEmailProvider(settings) : provider;
   try {
@@ -127,7 +187,7 @@ export async function sendAccountNotification(
   recipient: { email: string; name?: string },
   kind: "welcome" | "password-changed",
 ) {
-  if (!(await schoolEmailAllowed(recipient.email, settings))) return;
+  if (!(await accountEmailAllowed(recipient.email, settings))) return;
   try {
     const provider = await selectedEmailProvider(settings);
     if (!emailConfigured(settings, provider)) return;
@@ -138,9 +198,15 @@ export async function sendAccountNotification(
             kind,
             name: recipient.name || "teacher",
             workspaceUrl: origin,
-            setupCodeRecovery: isTeacher(recipient.email, settings),
+            setupCodeRecovery:
+              !hostedMode(settings) && isTeacher(recipient.email, settings),
+            hosted: hostedMode(settings),
           }
-        : { kind, recoveryUrl: `${origin}/forgot-password` };
+        : {
+            kind,
+            recoveryUrl: `${origin}/forgot-password`,
+            hosted: hostedMode(settings),
+          };
     const content = await renderAccountEmail(notification);
     await deliverEmail(
       settings,

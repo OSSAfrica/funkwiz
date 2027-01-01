@@ -3,8 +3,10 @@ import { EmailLayout } from "../components/email-layout";
 import { emailButtonStyle } from "../components/email-styles";
 export default function PasswordChangedEmail({
   recoveryUrl = "https://quiz.example.com/forgot-password",
+  hosted = false,
 }: {
   recoveryUrl?: string;
+  hosted?: boolean;
 } = {}) {
   return (
     <EmailLayout
@@ -18,8 +20,9 @@ export default function PasswordChangedEmail({
         still waiting for you.
       </Text>
       <Text>
-        If you didn’t make this change, recover your account now using your
-        private setup code or a new email recovery link.
+        {hosted
+          ? "If you didn’t make this change, recover your account now using a new email recovery link."
+          : "If you didn’t make this change, recover your account now using your private setup code or a new email recovery link."}
       </Text>
       <Section style={{ margin: "28px 0" }}>
         <Button href={recoveryUrl} style={emailButtonStyle}>
@@ -27,7 +30,9 @@ export default function PasswordChangedEmail({
         </Button>
       </Section>
       <Text>
-        We’ll never ask you to reply with your password or private setup code.
+        {hosted
+          ? "We’ll never ask you to reply with your password."
+          : "We’ll never ask you to reply with your password or private setup code."}
       </Text>
     </EmailLayout>
   );

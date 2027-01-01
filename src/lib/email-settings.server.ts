@@ -4,10 +4,11 @@ import {
   emailSender,
   isEmailProvider,
 } from "./email-provider";
-import { teacherEmail, type AuthSettings } from "./auth-policy";
+import { hostedMode, teacherEmail, type AuthSettings } from "./auth-policy";
 
 export async function selectedEmailProvider(settings: AuthSettings) {
-  if (settings.DB) {
+  // A public service is configured by its deployment, never by a signed-up user.
+  if (settings.DB && !hostedMode(settings)) {
     const saved = await settings.DB.prepare(
       "SELECT s.provider FROM email_delivery_settings s JOIN user u ON u.id = s.owner_id WHERE u.email = ? LIMIT 1",
     )

@@ -7,6 +7,12 @@ School mode is an opt-in experience for a school/team operating its own Funkwiz
 installation. It adds invited teacher accounts, multiple workspaces and scoped roles.
 Students still join games by code or QR without choosing a workspace or creating an account.
 
+The hosted SaaS uses the same workspace boundaries. Teachers self-register with
+Google, GitHub or a confirmed email and password, then receive a Free tenant with
+a private owner workspace. Hosted users can invite team members; billing and paid
+plan enforcement are not available yet. Self-hosted Personal and School modes
+keep their current setup and invitation rules.
+
 ## Choose a new deployment
 
 Use the **School / organization** button in the [deployment guide](DEPLOY.md).
@@ -73,6 +79,7 @@ to the Cloudflare account or operator-only email-delivery settings.
 | Share/unshare own quizzes                             | Yes     | Yes   | Yes                                                      |
 | View own hosted reports                               | Yes     | Yes   | Yes                                                      |
 | View other hosts' reports in this workspace           | No      | Yes   | Yes                                                      |
+| Delete other hosts' reports in this workspace         | No      | Yes   | Yes                                                      |
 | Invite Teachers/Admins and manage ordinary membership | No      | Yes   | Yes                                                      |
 | Grant/remove Owner role or remove an Owner            | No      | No    | Yes, while preserving at least one Owner                 |
 | Create additional workspaces                          | No      | No    | Yes; the bootstrap/operator account can also create them |
@@ -156,6 +163,9 @@ results, and keeps quiz visibility private. It refuses the move while unexpired
 Personal games are active; the dialog links to those games so the host can finish
 or close them. This is a move, not a second copy. New teachers do not receive
 historical reports unless their role is Owner/Admin in the destination workspace.
+
+Hosted mode does this move automatically at sign-in. See
+[switching an existing Personal installation](PRIVATE_DEPLOY.md#switching-an-existing-personal-installation).
 
 For remaining proposals, including deeper collaboration and report-retention
 controls, see [future features](FUTURE_FEATURES.md).

@@ -2,13 +2,13 @@ import { env } from "cloudflare:workers";
 import { and, eq } from "drizzle-orm";
 import { member, workspaceAudit } from "@/db/schema";
 import { database, getTeacherSession } from "./auth.server";
-import { schoolMode } from "./auth-policy";
+import { workspaceMode } from "./auth-policy";
 import { isWorkspaceRole } from "./workspace-policy";
 
 export async function workspaceScope(headers: Headers) {
   const session = await getTeacherSession(headers);
   if (!session) throw new Error("Sign in to continue.");
-  if (!schoolMode(env))
+  if (!workspaceMode(env))
     return {
       user: session.user,
       school: false as const,

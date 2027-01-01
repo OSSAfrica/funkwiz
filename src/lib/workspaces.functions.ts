@@ -18,7 +18,8 @@ import {
   workspaceInviteProof,
 } from "@/db/schema";
 import { createAuth, database, requireTeacher } from "./auth.server";
-import { isTeacher, schoolMode } from "./auth-policy";
+import { hostedMode, isTeacher, workspaceMode } from "./auth-policy";
+import { ownPhoto } from "./avatar";
 import { canManageMembers, isWorkspaceRole } from "./workspace-policy";
 import { invitationHash } from "./school-access.server";
 import { recordWorkspaceAction, requireWorkspace } from "./workspace.server";
@@ -26,12 +27,12 @@ import { sendWorkspaceInvitation } from "./auth-email.server";
 import { emailConfigured } from "./email-provider";
 import { selectedEmailProvider } from "./email-settings.server";
 
-async function schoolTeacher() {
-  if (!schoolMode(env)) throw new Error("School mode is not enabled.");
+async function workspaceTeacher() {
+  if (!workspaceMode(env)) throw new Error("Workspace mode is not enabled.");
   return requireTeacher(getRequestHeaders());
 }
 async function manager() {
-  await schoolTeacher();
+  await workspaceTeacher();
   const scope = await requireWorkspace(getRequestHeaders());
   if (!scope.workspaceId || !canManageMembers(scope.role))
     throw new Error("Workspace administrator access is required.");
@@ -40,7 +41,7 @@ async function manager() {
 export const getWorkspaceState = createServerFn({ method: "GET" }).handler(
   async () => {
     const teacher = await requireTeacher(getRequestHeaders());
-    if (!schoolMode(env))
+    if (!workspaceMode(env))
       return {
         school: false,
         memberships: [],
@@ -93,8 +94,9 @@ export const getWorkspaceState = createServerFn({ method: "GET" }).handler(
       memberships,
       active,
       canCreate:
-        isTeacher(teacher.email, env) ||
-        memberships.some((item) => item.role === "owner"),
+        !hostedMode(env) &&
+        (isTeacher(teacher.email, env) ||
+          memberships.some((item) => item.role === "owner")),
       legacyQuizzes: legacyQuizzes.length,
       legacyReports: legacyReports.length,
       activeLegacyGames: legacyReports
@@ -112,7 +114,7 @@ export type WorkspaceState = Awaited<ReturnType<typeof getWorkspaceState>>;
 export const selectWorkspace = createServerFn({ method: "POST" })
   .validator((value: unknown) => z.string().min(1).max(100).parse(value))
   .handler(async ({ data }) => {
-    await schoolTeacher();
+    await workspaceTeacher();
     await createAuth().api.setActiveOrganization({
       headers: getRequestHeaders(),
       body: { organizationId: data },
@@ -124,7 +126,7 @@ export const createWorkspace = createServerFn({ method: "POST" })
     z.object({ name: z.string().trim().min(1).max(100) }).parse(value),
   )
   .handler(async ({ data }) => {
-    const teacher = await schoolTeacher();
+    const teacher = await workspaceTeacher();
     const slug = `${
       data.name
         .toLowerCase()
@@ -157,6 +159,7 @@ export const getWorkspaceManagement = createServerFn({ method: "GET" }).handler(
           role: member.role,
           name: user.name,
           email: user.email,
+          image: user.image,
         })
         .from(member)
         .innerJoin(user, eq(member.userId, user.id))
@@ -184,13 +187,16 @@ export const getWorkspaceManagement = createServerFn({ method: "GET" }).handler(
           actor: user.name,
         })
         .from(workspaceAudit)
-        .innerJoin(user, eq(workspaceAudit.actorId, user.id))
+        .leftJoin(user, eq(workspaceAudit.actorId, user.id))
         .where(eq(workspaceAudit.workspaceId, scope.workspaceId))
         .orderBy(desc(workspaceAudit.createdAt))
         .limit(30),
     ]);
     return {
-      members,
+      members: members.map(({ image, ...person }) => ({
+        ...person,
+        photo: ownPhoto(image),
+      })),
       invitations,
       audit,
       emailEnabled: emailConfigured(env, await selectedEmailProvider(env)),
@@ -403,7 +409,7 @@ export const getWorkspaceInvitation = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     setResponseHeader("Cache-Control", "no-store");
     setResponseHeader("Referrer-Policy", "no-referrer");
-    if (!schoolMode(env) || !/^[A-Za-z0-9_-]{43}$/.test(data)) return null;
+    if (!workspaceMode(env) || !/^[A-Za-z0-9_-]{43}$/.test(data)) return null;
     const row = await database()
       .select({
         id: invitation.id,
@@ -440,13 +446,15 @@ export const getWorkspaceInvitation = createServerFn({ method: "GET" })
       email: row.email,
       role: row.role,
       workspace: row.workspace,
-      registered: Boolean(registered),
+      // The link holder may not own the address, so a public service must not
+      // reveal whether it has an account.
+      registered: !hostedMode(env) && Boolean(registered),
     };
   });
 export const acceptWorkspaceInvitation = createServerFn({ method: "POST" })
   .validator((value: unknown) => z.string().max(100).parse(value))
   .handler(async ({ data }) => {
-    const teacher = await schoolTeacher();
+    const teacher = await workspaceTeacher();
     const proof = await database()
       .select({
         id: invitation.id,

@@ -10,6 +10,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { CoverIcon } from "./quiz-art";
 import { covers, newQuestion, parseQuiz, type Quiz } from "@/lib/quiz";
 import { cn } from "@/lib/utils";
 
@@ -95,18 +96,23 @@ export function QuizEditor({
             />
           </div>
           <fieldset className="space-y-3">
-            <legend className="text-sm font-bold">Cover color</legend>
-            <div className="grid grid-cols-2 gap-2">
+            <legend className="text-sm font-bold">Cover theme</legend>
+            <div className="grid grid-cols-4 gap-2">
               {covers.map((cover) => (
                 <button
                   type="button"
                   key={cover}
                   aria-label={`${cover} cover`}
+                  title={cover[0].toUpperCase() + cover.slice(1)}
                   aria-pressed={draft.cover === cover}
                   className={cn("cover-swatch", `art-${cover}`)}
                   onClick={() => setDraft({ ...draft, cover })}
                 >
-                  {draft.cover === cover ? <Check size={20} /> : null}
+                  {draft.cover === cover ? (
+                    <Check size={20} />
+                  ) : (
+                    <CoverIcon cover={cover} />
+                  )}
                 </button>
               ))}
             </div>

@@ -1,5 +1,12 @@
 {
   "name": "funkwiz-school",
+  "vars": {
+    "QUIZ_AI_ENABLED": "true",
+    "QUIZ_AI_MODEL": "@cf/qwen/qwen3.8-27b",
+    "QUIZ_AI_DAILY_LIMIT": "0",
+    "QUIZ_AI_GATEWAY_ID": "",
+    "FUNKWIZ_MODE": "school",
+  },
   "d1_databases": [
     {
       "binding": "DB",
@@ -14,6 +21,9 @@
   "main": "src/server.ts",
   "observability": {
     "enabled": true,
+  },
+  "ai": {
+    "binding": "AI",
   },
   "upload_source_maps": true,
   "durable_objects": {
@@ -34,7 +44,4 @@
       "new_sqlite_classes": ["GameRoom", "JoinLimiter"],
     },
   ],
-  "vars": {
-    "FUNKWIZ_MODE": "school",
-  },
 }

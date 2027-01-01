@@ -36,6 +36,27 @@
       "when": 1793621736622,
       "tag": "0004_workspace_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797578699858,
+      "tag": "0005_colossal_thing",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797612900187,
+      "tag": "0006_good_jazinda",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798837801510,
+      "tag": "0007_account_deletion",
+      "breakpoints": true
     }
   ]
 }

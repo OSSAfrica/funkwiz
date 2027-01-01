@@ -1,4 +1,20 @@
-export function accountCopy(school: boolean) {
+export function accountCopy(school: boolean, hosted = false) {
+  if (hosted)
+    return {
+      eyebrow: "FUNKWIZ HOSTED",
+      setupHeading: "Create your teacher account",
+      signInHeading: "Welcome to Funkwiz",
+      setupDescription:
+        "Create a free account. Your private classroom workspace is set up for you.",
+      signInDescription:
+        "Sign in to your classroom workspace, or create a free teacher account.",
+      setupLink: "Create a free account",
+      codeLabel: "",
+      codePlaceholder: "",
+      codeHelp: "",
+      createButton: "Create my account",
+      signInNote: "Your classroom data stays in your own workspace.",
+    };
   if (school)
     return {
       eyebrow: "SCHOOL / ORGANIZATION",

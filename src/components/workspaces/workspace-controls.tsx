@@ -1,3 +1,4 @@
+import { PersonAvatar } from "@/components/person-avatar";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
 import {
@@ -354,6 +355,11 @@ function WorkspaceManager({
                   key={person.id}
                   className="flex min-w-0 flex-wrap items-center gap-3 rounded-xl border p-3"
                 >
+                  <PersonAvatar
+                    seed={person.userId}
+                    photo={person.photo}
+                    size={40}
+                  />
                   <div className="min-w-0 flex-1">
                     <p className="font-bold break-words">
                       {person.name}
@@ -572,7 +578,7 @@ function WorkspaceManager({
               </p>
               {data.audit.map((event) => (
                 <div className="rounded-xl border p-3 text-sm" key={event.id}>
-                  <strong>{event.actor}</strong>
+                  <strong>{event.actor ?? "Deleted account"}</strong>
                   <span>
                     {" "}
                     · {event.action.replaceAll(".", " ").replaceAll("-", " ")}
