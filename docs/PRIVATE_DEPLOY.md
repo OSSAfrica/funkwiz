@@ -110,6 +110,13 @@ Add these to the ignored `.deploy/official-hosted/secrets.json`:
 - `AUTH_EMAIL_FROM` and an email provider's settings, such as `RESEND_API_KEY`,
   for email/password accounts
 
+- `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` from a Cloudflare Turnstile
+  widget for this domain, to block automated signups and recovery requests
+- `LEGAL_OPERATOR_NAME` and `LEGAL_CONTACT_EMAIL`
+
+Review `/privacy` and `/terms` before setting the last two. Until both are set,
+those pages are marked as drafts and the sign-in page does not link to them.
+
 A sign-in method without its settings stays hidden. Then deploy that target:
 
 ```sh

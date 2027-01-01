@@ -47,23 +47,25 @@ account; it is not a master reset key for other teachers.
 
 All configuration is server-side. Do not use `VITE_` variables for these values.
 
-| Variable                                | Purpose                                                                        |
-| --------------------------------------- | ------------------------------------------------------------------------------ |
-| `FUNKWIZ_MODE`                          | `personal` (default), `school` (invite-only team), or hosted SaaS `hosted`     |
-| `BETTER_AUTH_URL`                       | Exact app origin, such as `http://127.0.0.1:3000` locally                      |
-| `BETTER_AUTH_SECRET`                    | Random secret of at least 32 characters                                        |
-| `TEACHER_EMAIL`                         | Personal teacher address; bootstrap/operator address in School mode            |
-| `TEACHER_SETUP_TOKEN`                   | Private token of at least 32 characters for registration and password recovery |
-| `GOOGLE_CLIENT_ID`                      | Optional Google OAuth web client ID                                            |
-| `AUTH_EMAIL_PROVIDER`                   | Deployment default: `resend`, `cloudflare`, or `smtp`                          |
-| `CLOUDFLARE_EMAIL_REMOTE`               | Explicit opt-in after configuring a real remote binding locally                |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE` | SMTP server and TLS connection settings                                        |
-| `SMTP_USER`, `SMTP_PASSWORD`            | Private SMTP login credentials                                                 |
-| `RESEND_API_KEY`                        | Optional Resend API key for password-reset delivery                            |
-| `AUTH_EMAIL_FROM`                       | Verified sender email address for password resets                              |
-| `GOOGLE_CLIENT_SECRET`                  | Optional matching Google OAuth client secret                                   |
-| `GITHUB_CLIENT_ID`                      | Hosted mode only: GitHub OAuth app client ID                                   |
-| `GITHUB_CLIENT_SECRET`                  | Hosted mode only: matching GitHub OAuth client secret                          |
+| Variable                                     | Purpose                                                                           |
+| -------------------------------------------- | --------------------------------------------------------------------------------- |
+| `FUNKWIZ_MODE`                               | `personal` (default), `school` (invite-only team), or hosted SaaS `hosted`        |
+| `BETTER_AUTH_URL`                            | Exact app origin, such as `http://127.0.0.1:3000` locally                         |
+| `BETTER_AUTH_SECRET`                         | Random secret of at least 32 characters                                           |
+| `TEACHER_EMAIL`                              | Personal teacher address; bootstrap/operator address in School mode               |
+| `TEACHER_SETUP_TOKEN`                        | Private token of at least 32 characters for registration and password recovery    |
+| `GOOGLE_CLIENT_ID`                           | Optional Google OAuth web client ID                                               |
+| `AUTH_EMAIL_PROVIDER`                        | Deployment default: `resend`, `cloudflare`, or `smtp`                             |
+| `CLOUDFLARE_EMAIL_REMOTE`                    | Explicit opt-in after configuring a real remote binding locally                   |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`      | SMTP server and TLS connection settings                                           |
+| `SMTP_USER`, `SMTP_PASSWORD`                 | Private SMTP login credentials                                                    |
+| `RESEND_API_KEY`                             | Optional Resend API key for password-reset delivery                               |
+| `AUTH_EMAIL_FROM`                            | Verified sender email address for password resets                                 |
+| `GOOGLE_CLIENT_SECRET`                       | Optional matching Google OAuth client secret                                      |
+| `GITHUB_CLIENT_ID`                           | Hosted mode only: GitHub OAuth app client ID                                      |
+| `GITHUB_CLIENT_SECRET`                       | Hosted mode only: matching GitHub OAuth client secret                             |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Hosted mode only: both enable a Cloudflare Turnstile check on signup and recovery |
+| `LEGAL_OPERATOR_NAME`, `LEGAL_CONTACT_EMAIL` | Hosted mode only: both publish the privacy and terms pages                        |
 
 The hosted service uses `FUNKWIZ_MODE=hosted`. It needs at least one working
 sign-in method and shows only the configured ones: Google, GitHub, and

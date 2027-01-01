@@ -264,3 +264,29 @@ test("a teacher deletes their account and can no longer sign in", async ({
     await context.close();
   }
 });
+
+test("privacy and terms stay marked as drafts until adopted", async ({
+  browser,
+}) => {
+  const { context, page } = await visitor(browser, 390);
+  try {
+    await open(page, "/login");
+    await expect(page.getByRole("link", { name: "Terms" })).toHaveCount(0);
+    for (const [path, title] of [
+      ["/terms", "Terms of use"],
+      ["/privacy", "Privacy notice"],
+    ]) {
+      await open(page, path);
+      await expect(
+        page.getByRole("heading", { level: 1, name: title }),
+      ).toBeVisible();
+      await expect(page.getByRole("note")).toContainText("Draft.");
+    }
+    await page.screenshot({
+      path: "test-results/hosted-privacy.png",
+      fullPage: true,
+    });
+  } finally {
+    await context.close();
+  }
+});

@@ -15,6 +15,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { authClient } from "@/lib/auth-client";
 import { useHydrated } from "@/lib/use-hydrated";
 import { AuthLayout } from "./auth-layout";
+import { Turnstile, waitForCheck } from "./turnstile";
 
 type Options = {
   school?: boolean;
@@ -22,6 +23,7 @@ type Options = {
   configured: boolean;
   setupCodeEnabled: boolean;
   emailEnabled: boolean;
+  turnstileSiteKey?: string;
 };
 function RecoveryCard({
   title,
@@ -141,11 +143,17 @@ export function PasswordRecovery({ options }: { options: Options }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [result, setResult] = useState<"email" | "saved" | null>(null);
+  const [check, setCheck] = useState({ token: "", attempt: 0 });
   const hydrated = useHydrated();
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
     setError("");
+    const checked = method === "email" && Boolean(options.turnstileSiteKey);
+    if (checked && !check.token) {
+      setError(waitForCheck);
+      return;
+    }
     setBusy(true);
     try {
       const email = String(fields.get("email")).trim().toLowerCase();
@@ -154,6 +162,9 @@ export function PasswordRecovery({ options }: { options: Options }) {
           ? await authClient.$fetch("/request-teacher-password-reset", {
               method: "POST",
               body: { email },
+              ...(checked
+                ? { headers: { "x-captcha-response": check.token } }
+                : {}),
             })
           : await authClient.$fetch("/reset-with-setup-code", {
               method: "POST",
@@ -173,6 +184,8 @@ export function PasswordRecovery({ options }: { options: Options }) {
       setError((cause as Error).message);
     } finally {
       setBusy(false);
+      if (checked)
+        setCheck(({ attempt }) => ({ token: "", attempt: attempt + 1 }));
     }
   }
   if (result === "saved") return <SavedPassword />;
@@ -279,6 +292,15 @@ export function PasswordRecovery({ options }: { options: Options }) {
                     Resetting signs out all existing teacher sessions.
                   </p>
                 </>
+              )}
+              {method === "email" && options.turnstileSiteKey && (
+                <Turnstile
+                  key={check.attempt}
+                  siteKey={options.turnstileSiteKey}
+                  onToken={(token) =>
+                    setCheck((current) => ({ ...current, token }))
+                  }
+                />
               )}
               <p role="alert" className="form-error">
                 {error}

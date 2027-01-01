@@ -1,5 +1,5 @@
 import { accountCopy } from "./account-copy";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import {
   ArrowRight,
   Eye,
@@ -17,6 +17,7 @@ import { AuthLayout } from "./auth-layout";
 import { useHydrated } from "@/lib/use-hydrated";
 import { authClient } from "@/lib/auth-client";
 import { ProviderButtons } from "./provider-buttons";
+import { Turnstile, waitForCheck } from "./turnstile";
 import { ConfirmationSent } from "./verify-email";
 
 export type OAuthError = "failed" | "unlinked" | "unverified";
@@ -36,6 +37,8 @@ type LoginOptions = {
   githubEnabled: boolean;
   passwordEnabled: boolean;
   registrationOpen: boolean;
+  turnstileSiteKey?: string;
+  legal?: boolean;
 };
 export function SignInScreen({
   options,
@@ -55,6 +58,7 @@ export function SignInScreen({
       : "",
   );
   const [confirming, setConfirming] = useState("");
+  const [check, setCheck] = useState({ token: "", attempt: 0 });
   const hosted = Boolean(options.hosted);
   const router = useRouter();
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -62,6 +66,11 @@ export function SignInScreen({
     const fields = new FormData(event.currentTarget);
     const email = String(fields.get("email")).trim().toLowerCase();
     const password = String(fields.get("password"));
+    const checked = setup && Boolean(options.turnstileSiteKey);
+    if (checked && !check.token) {
+      setError(waitForCheck);
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -74,7 +83,9 @@ export function SignInScreen({
               callbackURL: `${location.origin}/`,
             },
             hosted
-              ? undefined
+              ? checked
+                ? { headers: { "x-captcha-response": check.token } }
+                : undefined
               : {
                   headers: {
                     "x-teacher-setup-code": String(fields.get("code")).trim(),
@@ -107,6 +118,8 @@ export function SignInScreen({
       );
     } finally {
       setBusy(false);
+      if (checked)
+        setCheck(({ attempt }) => ({ token: "", attempt: attempt + 1 }));
     }
   }
   if (confirming)
@@ -180,6 +193,17 @@ export function SignInScreen({
                   hosted={hosted}
                   busy={busy}
                   error={error}
+                  securityCheck={
+                    setup && options.turnstileSiteKey ? (
+                      <Turnstile
+                        key={check.attempt}
+                        siteKey={options.turnstileSiteKey}
+                        onToken={(token) =>
+                          setCheck((current) => ({ ...current, token }))
+                        }
+                      />
+                    ) : null
+                  }
                 />
               </form>
             )}
@@ -211,6 +235,21 @@ export function SignInScreen({
                 options.registrationOpen
               }
             />
+            {options.legal && (
+              <p className="auth-private-note">
+                <span>
+                  By continuing, you agree to the{" "}
+                  <Link to="/terms" className="underline">
+                    Terms
+                  </Link>{" "}
+                  and have read the{" "}
+                  <Link to="/privacy" className="underline">
+                    Privacy notice
+                  </Link>
+                  .
+                </span>
+              </p>
+            )}
             {!setup && (
               <p className="auth-private-note">
                 <LockKeyhole size={13} />
@@ -230,12 +269,14 @@ function CredentialFields({
   hosted,
   busy,
   error,
+  securityCheck,
 }: {
   setup: boolean;
   school: boolean;
   hosted: boolean;
   busy: boolean;
   error: string;
+  securityCheck: ReactNode;
 }) {
   const copy = accountCopy(school, hosted);
   const [visible, setVisible] = useState(false);
@@ -304,6 +345,7 @@ function CredentialFields({
           <p className="auth-field-help">{copy.codeHelp}</p>
         </div>
       )}
+      {securityCheck}
       <p role="alert" className="form-error">
         {error}
       </p>

@@ -50,13 +50,14 @@ async function googleToken(email: string, verified = true) {
   );
   return `${body}.${base64url(signature)}`;
 }
-function post(path: string, body: unknown, cookie = "") {
+function post(path: string, body: unknown, cookie = "", captcha = "") {
   return createAuth(false).handler(
     new Request(`${origin}/api/auth${path}`, {
       method: "POST",
       headers: {
         origin,
         cookie,
+        ...(captcha ? { "x-captcha-response": captcha } : {}),
         "Content-Type": "application/json",
         "cf-connecting-ip": "192.0.2.30",
       },
@@ -113,6 +114,10 @@ beforeEach(async () => {
       if (mailStatus === 200) emails.push(JSON.parse(String(init?.body)));
       return Response.json({ id: "fake-mail-id" }, { status: mailStatus });
     }
+    if (url === "https://challenges.cloudflare.com/turnstile/v0/siteverify")
+      return Response.json({
+        success: JSON.parse(String(init?.body)).response === "good-token",
+      });
     if (url === "https://github.com/login/oauth/access_token")
       return Response.json({
         access_token: "fake-github-token",
@@ -416,4 +421,35 @@ test("passwords are unavailable without email, and setup codes always are", asyn
   });
   expect(reset.status).toBe(403);
   expect(await count("user")).toBe(0);
+});
+
+test("the security check guards signup and recovery but not sign-in", async () => {
+  const keys = { TURNSTILE_SITE_KEY: "site", TURNSTILE_SECRET_KEY: "secret" };
+  Object.assign(env, keys);
+  try {
+    const signUp = (captcha?: string) =>
+      post(
+        "/sign-up/email",
+        { name: "Ada", email: "bot@example.test", password },
+        "",
+        captcha,
+      );
+    expect((await signUp()).status).toBe(400);
+    expect((await signUp("bad-token")).status).toBe(403);
+    const reset = { email: "bot@example.test" };
+    expect((await post("/request-teacher-password-reset", reset)).status).toBe(
+      400,
+    );
+    expect(await count("user")).toBe(0);
+    expect(emails).toEqual([]);
+
+    expect((await signUp("good-token")).status).toBe(200);
+    expect(await count("user")).toBe(1);
+    expect((await signIn("google-user@example.test")).response.status).toBe(
+      200,
+    );
+  } finally {
+    for (const key of Object.keys(keys))
+      delete (env as unknown as Record<string, unknown>)[key];
+  }
 });

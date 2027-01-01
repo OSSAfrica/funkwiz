@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { sendAccountNotification, sendSignUpEmail } from "./auth-email.server";
 import { env } from "cloudflare:workers";
 import { betterAuth } from "better-auth";
-import { organization } from "better-auth/plugins";
+import { captcha, organization } from "better-auth/plugins";
 import {
   ownerAc,
   adminAc,
@@ -27,6 +27,7 @@ import {
   schoolMode,
   teacherEmail,
   trustedOrigins,
+  turnstileKeys,
   workspaceMode,
 } from "./auth-policy";
 
@@ -49,6 +50,7 @@ export function createAuth(useStartCookies = true) {
   const google = googleProvider(env);
   const github = githubProvider(env);
   const passwords = passwordAuthEnabled(env);
+  const turnstile = turnstileKeys(env);
   const origin = new URL(env.BETTER_AUTH_URL).origin;
   const school = schoolMode(env);
   const hosted = hostedMode(env);
@@ -469,6 +471,15 @@ export function createAuth(useStartCookies = true) {
     plugins: [
       teacherRecovery(env),
       workspaces,
+      ...(turnstile
+        ? [
+            captcha({
+              provider: "cloudflare-turnstile",
+              secretKey: turnstile.secretKey,
+              endpoints: ["/sign-up/email", "/request-teacher-password-reset"],
+            }),
+          ]
+        : []),
       ...(useStartCookies ? [tanstackStartCookies()] : []),
     ],
   });

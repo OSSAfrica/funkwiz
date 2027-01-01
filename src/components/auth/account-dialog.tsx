@@ -193,9 +193,11 @@ export function AccountDialog({
             {emailSettings.canManage ? (
               <EmailDeliveryForm initial={emailSettings} />
             ) : (
-              <p className="text-sm text-muted-foreground">
-                Email delivery is managed by your installation owner.
-              </p>
+              !canDelete && (
+                <p className="text-sm text-muted-foreground">
+                  Email delivery is managed by your installation owner.
+                </p>
+              )
             )}
           </div>
           {canDelete && <DeleteAccount email={teacher.email} />}

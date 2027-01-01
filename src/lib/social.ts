@@ -23,7 +23,9 @@ export type SocialPage =
   | "host"
   | "play"
   | "report"
-  | "help";
+  | "help"
+  | "privacy"
+  | "terms";
 const pages: Record<
   SocialPage,
   {
@@ -41,6 +43,20 @@ const pages: Record<
     image: "app",
     path: "/help",
     robots: "index, follow",
+  },
+  privacy: {
+    title: "Privacy notice | Funkwiz",
+    description: "What the hosted Funkwiz service keeps and how to remove it.",
+    image: "app",
+    path: "/privacy",
+    robots: "noindex, follow",
+  },
+  terms: {
+    title: "Terms of use | Funkwiz",
+    description: "The ground rules for using the hosted Funkwiz service.",
+    image: "app",
+    path: "/terms",
+    robots: "noindex, follow",
   },
   app: {
     title: "Funkwiz: A little curiosity. A lot of fun.",

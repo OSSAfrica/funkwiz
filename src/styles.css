@@ -4362,6 +4362,27 @@ html[data-theme="dark"] .review-answer-list > .review-incorrect-answer {
   margin-top: 44px;
   scroll-margin-top: calc(var(--classroom-notice-height, 0px) + 24px);
 }
+.legal-hero {
+  padding-bottom: 0;
+}
+.legal-hero h1 {
+  font-size: clamp(36px, 6vw, 54px);
+}
+.legal-section,
+.legal-draft {
+  max-width: 720px;
+}
+.legal-section p {
+  margin-top: 12px;
+  color: var(--ink-muted);
+  line-height: 1.7;
+}
+.legal-draft {
+  margin-top: 28px;
+  padding: 16px 20px;
+  border-radius: 14px;
+  background: var(--surface-gold, #f8eed5);
+}
 .help-question {
   border: 1px solid var(--line);
   border-radius: 14px;

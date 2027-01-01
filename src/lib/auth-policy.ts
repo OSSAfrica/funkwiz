@@ -13,6 +13,10 @@ export type AuthSettings = EmailProviderSettings &
     GOOGLE_CLIENT_SECRET?: string;
     GITHUB_CLIENT_ID?: string;
     GITHUB_CLIENT_SECRET?: string;
+    TURNSTILE_SITE_KEY?: string;
+    TURNSTILE_SECRET_KEY?: string;
+    LEGAL_OPERATOR_NAME?: string;
+    LEGAL_CONTACT_EMAIL?: string;
     RESEND_API_KEY?: string;
     AUTH_EMAIL_FROM?: string;
   };
@@ -46,6 +50,20 @@ export function githubProvider(settings: AuthSettings) {
   const clientId = settings.GITHUB_CLIENT_ID?.trim();
   const clientSecret = settings.GITHUB_CLIENT_SECRET?.trim();
   return clientId && clientSecret ? { clientId, clientSecret } : undefined;
+}
+/** Bot protection for the public forms that create accounts or send email. */
+export function turnstileKeys(settings: AuthSettings) {
+  if (!hostedMode(settings)) return undefined;
+  const siteKey = settings.TURNSTILE_SITE_KEY?.trim();
+  const secretKey = settings.TURNSTILE_SECRET_KEY?.trim();
+  return siteKey && secretKey ? { siteKey, secretKey } : undefined;
+}
+/** Setting both values is how the operator adopts the privacy and terms pages. */
+export function legalOperator(settings: AuthSettings) {
+  if (!hostedMode(settings)) return undefined;
+  const name = settings.LEGAL_OPERATOR_NAME?.trim();
+  const email = settings.LEGAL_CONTACT_EMAIL?.trim();
+  return name && email ? { name, email } : undefined;
 }
 /** Hosted passwords need working email, because every address must be confirmed. */
 export function passwordAuthEnabled(settings: AuthSettings) {

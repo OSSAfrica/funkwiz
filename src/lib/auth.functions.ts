@@ -17,10 +17,12 @@ import {
   githubProvider,
   googleProvider,
   hostedMode,
+  legalOperator,
   passwordAuthEnabled,
   resetEmailConfigured,
   teacherEmail,
   schoolMode,
+  turnstileKeys,
   workspaceMode,
 } from "./auth-policy";
 import {
@@ -54,6 +56,8 @@ export const getLoginOptions = createServerFn({ method: "GET" }).handler(
         registrationOpen: false,
         school: workspaceMode(env),
         hosted: hostedMode(env),
+        turnstileSiteKey: undefined,
+        legal: false,
       };
     if (hostedMode(env))
       return {
@@ -64,6 +68,8 @@ export const getLoginOptions = createServerFn({ method: "GET" }).handler(
         registrationOpen: true,
         school: true,
         hosted: true,
+        turnstileSiteKey: turnstileKeys(env)?.siteKey,
+        legal: Boolean(legalOperator(env)),
       };
     const existing = await database()
       .select({ id: user.id })
@@ -74,6 +80,8 @@ export const getLoginOptions = createServerFn({ method: "GET" }).handler(
       configured: true,
       school: schoolMode(env),
       hosted: false,
+      turnstileSiteKey: undefined,
+      legal: false,
       googleEnabled: Boolean(googleProvider(env)),
       githubEnabled: false,
       passwordEnabled: true,
@@ -81,6 +89,13 @@ export const getLoginOptions = createServerFn({ method: "GET" }).handler(
         !existing && (env.TEACHER_SETUP_TOKEN?.length ?? 0) >= 32,
     };
   },
+);
+/** Who runs this service; the pages exist only in Hosted mode. */
+export const getLegalDetails = createServerFn({ method: "GET" }).handler(
+  async () => ({
+    hosted: hostedMode(env),
+    operator: legalOperator(env) ?? null,
+  }),
 );
 export const getPasswordStatus = createServerFn({ method: "GET" }).handler(
   async () => {
@@ -161,6 +176,7 @@ export const getRecoveryOptions = createServerFn({ method: "GET" }).handler(
     configured: authConfigured(env) && passwordAuthEnabled(env),
     school: schoolMode(env),
     hosted: hostedMode(env),
+    turnstileSiteKey: turnstileKeys(env)?.siteKey,
     setupCodeEnabled:
       !hostedMode(env) &&
       authConfigured(env) &&

@@ -13,6 +13,11 @@ TEACHER_SETUP_TOKEN=
 # Hosted mode only
 # GITHUB_CLIENT_ID=
 # GITHUB_CLIENT_SECRET=
+# TURNSTILE_SITE_KEY=
+# TURNSTILE_SECRET_KEY=
+# Set both only after reviewing /privacy and /terms; this publishes them.
+# LEGAL_OPERATOR_NAME=
+# LEGAL_CONTACT_EMAIL=
 
 # Password reset email: saved teacher selection overrides this deployment default.
 # AUTH_EMAIL_PROVIDER=resend
