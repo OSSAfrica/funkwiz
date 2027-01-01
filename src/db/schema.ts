@@ -85,7 +85,9 @@ export const rateLimit = sqliteTable("rate_limit", {
 export const quizAiUsage = sqliteTable(
   "quiz_ai_usage",
   {
-    scopeType: text("scope_type", { enum: ["user", "workspace"] }).notNull(),
+    scopeType: text("scope_type", {
+      enum: ["user", "workspace", "installation"],
+    }).notNull(),
     scopeId: text("scope_id").notNull(),
     dayKey: text("day_key").notNull(),
     generationCount: integer("generation_count").notNull(),
