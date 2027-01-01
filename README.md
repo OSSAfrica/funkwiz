@@ -72,15 +72,15 @@ joining, the student phone view, dark mode and PDF/CSV/JSON report exports.
 
 ## What is available today?
 
-| Area                 | Included                                                                                          |
-| -------------------- | ------------------------------------------------------------------------------------------------- |
-| Quiz authoring       | Manual editing, examples, JSON imports, source-text AI drafts, per-question or common time limits |
-| Live games           | QR/code joining, reconnects, locked answers, server-controlled timers and leaderboards            |
-| Host controls        | Pause/resume, early reveal, manual/automatic progression and adjustable question visibility       |
-| Reports              | Private results, workspace-scoped Admin visibility in School mode, themed PDF/CSV/JSON downloads  |
-| Teacher access       | Email/password, private-code recovery, optional Google sign-in and reset emails                   |
-| Appearance and sound | Light/dark/system themes, reduced-motion support, optional marimba music and sound effects        |
-| Self-hosting         | Cloudflare deployment, separate private configuration and local development with Bun              |
+| Area                 | Included                                                                                                                          |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Quiz authoring       | Manual editing, examples, JSON imports, source-text AI drafts, Claude and ChatGPT connections, per-question or common time limits |
+| Live games           | QR/code joining, reconnects, locked answers, server-controlled timers and leaderboards                                            |
+| Host controls        | Pause/resume, early reveal, manual/automatic progression and adjustable question visibility                                       |
+| Reports              | Private results, workspace-scoped Admin visibility in School mode, themed PDF/CSV/JSON downloads                                  |
+| Teacher access       | Email/password, private-code recovery, optional Google sign-in and reset emails                                                   |
+| Appearance and sound | Light/dark/system themes, reduced-motion support, optional marimba music and sound effects                                        |
+| Self-hosting         | Cloudflare deployment, separate private configuration and local development with Bun                                              |
 
 **Choose Personal or School mode.** Personal is the default single-teacher
 experience. Opt-in [School mode](docs/WORKSPACES.md) adds invited teachers,

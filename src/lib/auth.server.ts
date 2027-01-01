@@ -16,8 +16,10 @@ import { drizzle } from "drizzle-orm/d1";
 import { and, eq, like } from "drizzle-orm";
 import { teacherRecovery } from "./recovery.server";
 import { setupCodeMatches } from "./setup-code.server";
+import { AI_APP_DISABLED_PATHS, aiAppPlugins } from "./ai-apps/sign-in.server";
 import * as schema from "@/db/schema";
 import {
+  aiAppsEnabled,
   authConfigured,
   githubProvider,
   googleProvider,
@@ -222,6 +224,7 @@ export function createAuth(useStartCookies = true) {
     disabledPaths: [
       "/request-password-reset",
       ...Object.values(workspaces.endpoints).map((endpoint) => endpoint.path),
+      ...AI_APP_DISABLED_PATHS,
     ],
     socialProviders: {
       ...(google
@@ -256,6 +259,8 @@ export function createAuth(useStartCookies = true) {
         "/reset-with-setup-code": { window: 60, max: 5 },
         "/request-teacher-password-reset": { window: 60, max: 3 },
         "/reset-password": { window: 60, max: 5 },
+        // Everyone who uses Claude looks this up from the same few addresses.
+        "/.well-known/*": { window: 60, max: 600 },
       },
     },
     hooks: {
@@ -509,6 +514,7 @@ export function createAuth(useStartCookies = true) {
             }),
           ]
         : []),
+      ...(aiAppsEnabled(env) ? aiAppPlugins(env.BETTER_AUTH_URL) : []),
       ...(useStartCookies ? [tanstackStartCookies()] : []),
     ],
   });

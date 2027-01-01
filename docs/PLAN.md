@@ -27,6 +27,9 @@ colleague’s own draft for editing. See [the workspace guide](WORKSPACES.md).
 - Source-grounded AI quiz drafts from pasted text, common documents,
   spreadsheets and images via Workers AI or AI Gateway, orchestrated by TanStack
   AI with schema validation and teacher review before saving.
+- AI drafts with a teacher's own Claude key, kept in their browser.
+- A connector for Claude, ChatGPT and other AI apps to read, create and edit a
+  teacher's own quizzes ([AI apps](AI_APPS.md)).
 - Daily AI request counts per teacher/workspace, with an operator-configurable
   quota and no source-content retention.
 - Global/per-question timing, three visibility modes, and manual/automatic progression.

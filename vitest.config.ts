@@ -20,11 +20,16 @@ export default defineConfig(async () => ({
       name?: string;
       message: string;
       statusCode?: number;
+      body?: { error?: string };
     }) =>
       !(
         error.name === "APIError" &&
         // Better Auth also throws its ordinary OAuth redirects.
         (error.statusCode === 302 ||
+          // What apps are told when they may not connect (tests/ai-apps.test.ts).
+          ["invalid_grant", "invalid_client"].includes(
+            error.body?.error ?? "",
+          ) ||
           [
             "Your provider has not verified this email address.",
             "Email not verified",

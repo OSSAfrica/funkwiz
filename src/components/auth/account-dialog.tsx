@@ -17,6 +17,7 @@ import { authClient } from "@/lib/auth-client";
 import { addPassword } from "@/lib/auth.functions";
 import { DeleteAccount } from "./delete-account";
 import { PhotoSettings } from "./photo-settings";
+import { AiAppsSection } from "@/components/ai-apps/ai-apps-section";
 import { OwnKeyForm } from "@/components/quiz/own-key-form";
 import type { AccountSection } from "./account-menu";
 
@@ -34,6 +35,7 @@ export function AccountDialog({
   passwordAuthEnabled,
   emailSettings,
   canDelete,
+  aiAppsEnabled,
   aiEnabled,
   section = "account",
 }: {
@@ -44,6 +46,7 @@ export function AccountDialog({
   passwordAuthEnabled: boolean;
   emailSettings: Awaited<ReturnType<typeof getEmailDeliverySettings>>;
   canDelete: boolean;
+  aiAppsEnabled: boolean;
   aiEnabled: boolean;
   section?: AccountSection;
 }) {
@@ -203,6 +206,7 @@ export function AccountDialog({
               )}
             </div>
           )}
+          {aiAppsEnabled && <AiAppsSection />}
           {aiEnabled && (
             <section className="space-y-3" aria-label="Your own AI">
               <h3 className="text-sm font-bold">Use your own Claude key</h3>
