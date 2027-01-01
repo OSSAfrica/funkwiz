@@ -43,12 +43,16 @@ type LoginOptions = {
 export function SignInScreen({
   options,
   oauthError,
+  creating = false,
 }: {
   options: LoginOptions;
   oauthError?: OAuthError;
+  creating?: boolean;
 }) {
   const copy = accountCopy(Boolean(options.school), Boolean(options.hosted));
-  const [setup, setSetup] = useState(false);
+  const [setup, setSetup] = useState(
+    creating && options.registrationOpen && options.passwordEnabled,
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(
     oauthError
