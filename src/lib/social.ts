@@ -15,6 +15,7 @@ export const socialImages = {
 export type SocialImage = keyof typeof socialImages;
 export type SocialPage =
   | "app"
+  | "landing"
   | "join"
   | "teacher"
   | "recovery"
@@ -65,6 +66,14 @@ const pages: Record<
     image: "app",
     path: "/",
     robots: "noindex, follow",
+  },
+  landing: {
+    title: "Funkwiz: Live classroom quizzes, free to use",
+    description:
+      "Turn any lesson into a live quiz your whole class can play from their own devices. Free to use, open source, and no student accounts.",
+    image: "teacher",
+    path: "/",
+    robots: "index, follow",
   },
   join: {
     title: "Join a classroom game | Funkwiz",

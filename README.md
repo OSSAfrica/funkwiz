@@ -1,4 +1,4 @@
-> **School / organization deployment template.** Generated from source commit `ce075248712b15579ca82c33be9c06b1d2348709`. The mode is preselected in `wrangler.jsonc`. Contribute application changes to the upstream main branch.
+> **School / organization deployment template.** Generated from source commit `53bcafb311d9800301323125a1727c0d01256eb7`. The mode is preselected in `wrangler.jsonc`. Contribute application changes to the upstream main branch.
 
 # Funkwiz
 
