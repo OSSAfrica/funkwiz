@@ -2,7 +2,9 @@ export type AiUsageScope = {
   type: "user" | "workspace";
   id: string;
 };
-type StoredScope = AiUsageScope | { type: "installation"; id: string };
+type StoredScope =
+  | AiUsageScope
+  | { type: "installation" | "own-key"; id: string };
 
 export function usageScope(scope: {
   workspaceId: string | null;
@@ -19,6 +21,8 @@ const utcDay = (now: number) => new Date(now).toISOString().slice(0, 10);
 export const HOSTED_DAILY_LIMIT = 20;
 /** More signups must not mean more spending than the operator planned for. */
 export const HOSTED_TOTAL_DAILY_LIMIT = 200;
+/** For each teacher who uses their own Claude key. */
+export const OWN_KEY_DAILY_LIMIT = 200;
 const installation: StoredScope = { type: "installation", id: "all" };
 
 /** Zero means unlimited, except in Hosted mode where it selects the default cap. */

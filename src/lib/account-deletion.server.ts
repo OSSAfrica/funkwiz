@@ -53,6 +53,9 @@ export async function deleteTeacher(
     ),
     run(`DELETE FROM quiz WHERE workspace_id IN (${soleWorkspaces})`),
     run(`DELETE FROM live_session WHERE workspace_id IN (${soleWorkspaces})`),
+    run(
+      `DELETE FROM quiz_ai_usage WHERE scope_type = 'workspace' AND scope_id IN (${soleWorkspaces})`,
+    ),
     run(`DELETE FROM organization WHERE id IN (${soleWorkspaces})`),
     // Also covers workspaces this teacher has already left.
     run(
@@ -63,6 +66,9 @@ export async function deleteTeacher(
     ),
     run(
       "DELETE FROM invitation WHERE email = (SELECT email FROM user WHERE id = ?1)",
+    ),
+    run(
+      "DELETE FROM quiz_ai_usage WHERE scope_type IN ('user','own-key') AND scope_id = ?1",
     ),
     run("DELETE FROM verification WHERE value = ?1"),
     run("DELETE FROM user WHERE id = ?1"),

@@ -40,7 +40,7 @@ const sections: LegalSection[] = [
   {
     title: "AI quiz drafts",
     text: [
-      "When you ask for an AI draft, the text and images you provide are sent to the AI service to write the questions. We count your requests to enforce daily limits, but do not save the source material.",
+      "When you ask for an AI draft, the text and images you provide are sent to the AI service to write the questions. If you add your own Claude key, they go to Anthropic under your own agreement with it instead. The key is kept in your browser and passes through our server with each request; we do not save it. We count your requests to enforce daily limits, but do not save the source material.",
       "Do not include students’ personal information in that material.",
     ],
   },
@@ -54,7 +54,7 @@ const sections: LegalSection[] = [
   {
     title: "Cookies and browser storage",
     text: [
-      "We use cookies to keep teachers signed in and to let students rejoin their game. Your browser also stores your appearance and sound choices. There are no advertising or analytics cookies.",
+      "We use cookies to keep teachers signed in and to let students rejoin their game. Your browser also stores your appearance and sound choices, and your Claude key if you add one, until you sign out. There are no advertising or analytics cookies.",
       "Where a security check appears on a form, Cloudflare Turnstile processes technical information about your browser to tell people from bots.",
     ],
   },

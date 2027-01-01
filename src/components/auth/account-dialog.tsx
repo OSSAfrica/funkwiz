@@ -17,6 +17,7 @@ import { authClient } from "@/lib/auth-client";
 import { addPassword } from "@/lib/auth.functions";
 import { DeleteAccount } from "./delete-account";
 import { PhotoSettings } from "./photo-settings";
+import { OwnKeyForm } from "@/components/quiz/own-key-form";
 import type { AccountSection } from "./account-menu";
 
 type Teacher = {
@@ -33,6 +34,7 @@ export function AccountDialog({
   passwordAuthEnabled,
   emailSettings,
   canDelete,
+  aiEnabled,
   section = "account",
 }: {
   open: boolean;
@@ -42,6 +44,7 @@ export function AccountDialog({
   passwordAuthEnabled: boolean;
   emailSettings: Awaited<ReturnType<typeof getEmailDeliverySettings>>;
   canDelete: boolean;
+  aiEnabled: boolean;
   section?: AccountSection;
 }) {
   const [busy, setBusy] = useState(false);
@@ -199,6 +202,12 @@ export function AccountDialog({
                 </p>
               )}
             </div>
+          )}
+          {aiEnabled && (
+            <section className="space-y-3" aria-label="Your own AI">
+              <h3 className="text-sm font-bold">Use your own Claude key</h3>
+              <OwnKeyForm teacherId={teacher.id} />
+            </section>
           )}
           {canDelete && <DeleteAccount email={teacher.email} />}
         </div>

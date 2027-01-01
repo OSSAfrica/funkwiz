@@ -86,7 +86,7 @@ export const quizAiUsage = sqliteTable(
   "quiz_ai_usage",
   {
     scopeType: text("scope_type", {
-      enum: ["user", "workspace", "installation"],
+      enum: ["user", "workspace", "installation", "own-key"],
     }).notNull(),
     scopeId: text("scope_id").notNull(),
     dayKey: text("day_key").notNull(),
