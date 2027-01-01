@@ -121,14 +121,23 @@ export function roomCode(value: string) {
 }
 export function nickname(value: unknown) {
   if (typeof value !== "string") throw new Error("Choose a nickname.");
-  const clean = value.normalize("NFKC").trim().replace(/\s+/g, " ");
+  // Phones type a curly apostrophe by default; store one form so that
+  // "O’Brien" and "O'Brien" cannot both join the same room.
+  const clean = value
+    .normalize("NFKC")
+    .replace(/[‘’]/g, "'")
+    .trim()
+    .replace(/\s+/g, " ");
+  // \p{M} covers tone marks and vowel signs (Yoruba, Hindi and others).
+  // Long runs of marks are rejected because they spill over nearby text.
   if (
     clean.length < 2 ||
     clean.length > 24 ||
-    !/^[\p{L}\p{N} ._-]+$/u.test(clean)
+    !/^[\p{L}\p{M}\p{N} ._'-]+$/u.test(clean) ||
+    /\p{M}{4,}/u.test(clean)
   )
     throw new Error(
-      "Use 2–24 letters, numbers, spaces, dots, underscores, or dashes.",
+      "Use 2–24 letters, numbers, spaces, apostrophes, dots, underscores, or dashes.",
     );
   return clean;
 }
