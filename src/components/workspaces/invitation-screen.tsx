@@ -5,6 +5,7 @@ import { AuthLayout } from "@/components/auth/auth-layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { endSession } from "@/lib/sign-out";
 import { authClient } from "@/lib/auth-client";
 import { ProviderButtons } from "@/components/auth/provider-buttons";
 import { ConfirmationSent } from "@/components/auth/verify-email";
@@ -147,7 +148,7 @@ export function WorkspaceInvitationScreen({
                   variant="outline"
                   disabled={busy}
                   onClick={async () => {
-                    await authClient.signOut();
+                    await endSession();
                     await router.invalidate();
                   }}
                 >

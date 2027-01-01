@@ -116,3 +116,13 @@ test("only hosted installations get a default total", () => {
     0,
   );
 });
+
+test("drafts with a teacher's own key are counted apart from the built-in AI", async () => {
+  const ownKey = { type: "own-key", id: teacher.id } as const;
+  expect(await reserveDailyGeneration(env.DB, ownKey, 1, noon)).toBeTruthy();
+  expect(await reserveDailyGeneration(env.DB, ownKey, 1, noon)).toBeNull();
+  expect(await aiUsageToday(env.DB, teacher, noon)).toBe(0);
+  expect(
+    await reserveGeneration(env.DB, teacher, { scope: 1, total: 1 }, noon),
+  ).toBe("reserved");
+});
