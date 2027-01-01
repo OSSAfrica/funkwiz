@@ -16,7 +16,9 @@ import {
   extractSourceFiles,
   prepareImageSource,
 } from "@/lib/quiz-source-files";
+import { claudeModels, readOwnKey, type OwnKey } from "@/lib/own-key";
 import type { Quiz } from "@/lib/quiz";
+import { OwnKeyForm } from "./own-key-form";
 
 export function AiQuizGenerator({
   onReview,
@@ -24,10 +26,13 @@ export function AiQuizGenerator({
   onReview: (quiz: Quiz) => void;
 }) {
   const [usage, setUsage] = useState<{
+    teacherId: string;
+    hosted: boolean;
     used: number;
     limit: number;
     scope: "user" | "workspace";
   } | null>(null);
+  const [ownKey, setOwnKey] = useState<OwnKey | null>(null);
   const [sourceText, setSourceText] = useState("");
   const [extractedText, setExtractedText] = useState("");
   const [sourceFileNames, setSourceFileNames] = useState<string[]>([]);
@@ -43,7 +48,9 @@ export function AiQuizGenerator({
     let active = true;
     void getQuizAiUsage()
       .then((result) => {
-        if (active) setUsage(result);
+        if (!active) return;
+        setUsage(result);
+        setOwnKey(readOwnKey(result.teacherId));
       })
       .catch(() => {});
     return () => {
@@ -74,6 +81,7 @@ export function AiQuizGenerator({
             | "introductory"
             | "intermediate"
             | "challenging",
+          ...(ownKey ? { ownKey } : {}),
         },
       });
       onReview(quiz);
@@ -139,7 +147,7 @@ export function AiQuizGenerator({
   const canGenerate =
     sourceWithinLimit && (hasTextSource || imageFiles.length > 0);
   const dailyLimitReached = Boolean(
-    usage && usage.limit > 0 && usage.used >= usage.limit,
+    !ownKey && usage && usage.limit > 0 && usage.used >= usage.limit,
   );
 
   return (
@@ -147,9 +155,12 @@ export function AiQuizGenerator({
       <div className="import-format">
         <strong>Turn your lesson material into a draft</strong>
         <p>
-          Paste text or attach lesson files. The selected material is sent to
-          this installation’s configured AI provider and is not saved by
-          Funkwiz. Review every generated question and answer before saving.
+          Paste text or attach lesson files. The selected material is sent to{" "}
+          {ownKey
+            ? "Anthropic, using your own Claude key,"
+            : "this installation’s configured AI provider"}{" "}
+          and is not saved by Funkwiz. Review every generated question and
+          answer before saving.
         </p>
       </div>
 
@@ -273,9 +284,12 @@ export function AiQuizGenerator({
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
         <p className="text-xs text-muted-foreground">
-          AI use may incur Cloudflare or upstream provider charges on the
-          account configured by the installation operator.
-          {usage ? (
+          {ownKey
+            ? `Using your own Claude key with ${claudeModels.find(({ id }) => id === ownKey.model)?.name}. Anthropic charges your account.`
+            : usage?.hosted
+              ? "Funkwiz’s own AI is free for you to use."
+              : "AI use may incur Cloudflare or upstream provider charges on the account configured by the installation operator."}
+          {usage && !ownKey ? (
             <>
               {" "}
               {usage.used} generation{usage.used === 1 ? "" : "s"} used today
@@ -296,6 +310,16 @@ export function AiQuizGenerator({
               : "Generate quiz draft"}
         </Button>
       </div>
+      {usage ? (
+        <details className="text-sm">
+          <summary className="cursor-pointer font-bold">
+            {ownKey ? "Your Claude key" : "Use your own Claude key instead"}
+          </summary>
+          <div className="pt-3">
+            <OwnKeyForm teacherId={usage.teacherId} onChange={setOwnKey} />
+          </div>
+        </details>
+      ) : null}
       <p className="sr-only" aria-live="polite" role="status">
         {busy ? "Generating quiz draft from your source material." : ""}
       </p>

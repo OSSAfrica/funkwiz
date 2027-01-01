@@ -72,6 +72,20 @@ Gateway BYOK, the upstream provider account pays for model use. See the
 [deployment guide](DEPLOY.md#ai-quiz-generation) for configuration and local
 development billing notes.
 
+### Use your own Claude key
+
+Teachers can open **Use your own Claude key** under **Create with AI**, or in
+Account settings, and paste a key from the
+[Claude Console](https://platform.claude.com/settings/keys). Drafts are then
+written by the Claude model they choose, billed to them by Anthropic, and don't
+count toward the installation's AI limits. Each teacher can create up to 200 a day
+this way. A Claude subscription is separate and doesn't pay for a key's use.
+
+The key is kept in that browser only. It is sent to this Funkwiz server with each
+draft and on to Anthropic, and is never saved or logged. Signing out removes it,
+and a different teacher signing in on the same browser can't use it. Setting
+`QUIZ_AI_ENABLED` to `false` turns this off too.
+
 ## Use an external AI tool
 
 Open **Import → AI prompt** and choose **Copy AI prompt**. The prompt includes the

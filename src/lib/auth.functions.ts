@@ -112,6 +112,7 @@ export const getPasswordStatus = createServerFn({ method: "GET" }).handler(
       passwordAuthEnabled: passwordAuthEnabled(env),
       // Elsewhere the installation owner manages people and data directly.
       canDelete: hostedMode(env),
+      aiEnabled: (env.QUIZ_AI_ENABLED as string) !== "false",
     };
   },
 );

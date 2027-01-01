@@ -140,3 +140,26 @@ test("an open game or a workspace left without an owner changes nothing", async 
     "school",
   ]);
 });
+
+test("AI draft counts go with the account and its own workspaces", async () => {
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM quiz_ai_usage"),
+    ...[
+      ["user", "ada"],
+      ["own-key", "ada"],
+      ["own-key", "ben"],
+      ["workspace", "home"],
+      ["workspace", "school"],
+    ].map(([type, id]) =>
+      env.DB.prepare(
+        "INSERT INTO quiz_ai_usage(scope_type,scope_id,day_key,generation_count,updated_at) VALUES(?,?,'2027-01-01',1,0)",
+      ).bind(type, id),
+    ),
+  ]);
+  await deleteTeacher(env.DB, "ada", now);
+  expect(
+    await ids(
+      "SELECT scope_type || ':' || scope_id AS id FROM quiz_ai_usage ORDER BY id",
+    ),
+  ).toEqual(["own-key:ben", "workspace:school"]);
+});
