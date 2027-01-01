@@ -19,10 +19,13 @@ export type SocialPage =
   | "teacher"
   | "recovery"
   | "reset"
+  | "verify"
   | "host"
   | "play"
   | "report"
-  | "help";
+  | "help"
+  | "privacy"
+  | "terms";
 const pages: Record<
   SocialPage,
   {
@@ -40,6 +43,20 @@ const pages: Record<
     image: "app",
     path: "/help",
     robots: "index, follow",
+  },
+  privacy: {
+    title: "Privacy notice | Funkwiz",
+    description: "What the hosted Funkwiz service keeps and how to remove it.",
+    image: "app",
+    path: "/privacy",
+    robots: "noindex, follow",
+  },
+  terms: {
+    title: "Terms of use | Funkwiz",
+    description: "The ground rules for using the hosted Funkwiz service.",
+    image: "app",
+    path: "/terms",
+    robots: "noindex, follow",
   },
   app: {
     title: "Funkwiz: A little curiosity. A lot of fun.",
@@ -79,6 +96,13 @@ const pages: Record<
       "Choose a fresh password and get back to your Funkwiz classroom.",
     image: "teacher",
     path: "/forgot-password",
+    robots: "noindex, nofollow, noarchive",
+  },
+  verify: {
+    title: "Confirm your email | Funkwiz",
+    description: "One quick step before your first Funkwiz classroom quiz.",
+    image: "teacher",
+    path: "/login",
     robots: "noindex, nofollow, noarchive",
   },
   host: {

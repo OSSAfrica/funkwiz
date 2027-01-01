@@ -1,3 +1,4 @@
+import { PersonAvatar } from "@/components/person-avatar";
 import { PlayerCelebration } from "./celebration";
 import { ShareResult } from "./share-result";
 import {
@@ -6,7 +7,7 @@ import {
   scoringSummary,
 } from "@/lib/live/scoring";
 import { useState } from "react";
-import { Hourglass, Sparkles, Trophy, Users } from "lucide-react";
+import { Hourglass, Trophy, Users } from "lucide-react";
 import { submitAnswer } from "@/lib/live/client";
 import { useLiveRoom, useRoomCountdown } from "@/lib/live/use-live-room";
 import { useGameAudio } from "@/lib/live/use-game-audio";
@@ -185,9 +186,11 @@ function StudentRound({
 function StudentLobby({ snapshot }: { snapshot: RoomView }) {
   return (
     <section className="student-lobby">
-      <span className="student-avatar" aria-hidden="true">
-        <Sparkles size={42} />
-      </span>
+      <PersonAvatar
+        className="student-avatar flex"
+        seed={snapshot.self?.nickname ?? ""}
+        size={102}
+      />
       <span className="eyebrow">
         YOU’RE IN, {snapshot.self?.nickname.toUpperCase()}!
       </span>
@@ -215,6 +218,7 @@ function StudentLobby({ snapshot }: { snapshot: RoomView }) {
             className={player.id === snapshot.self?.id ? "is-you" : ""}
             key={player.id}
           >
+            <PersonAvatar seed={player.nickname} size={24} />
             {player.nickname}
             {player.id === snapshot.self?.id ? " (you)" : ""}
           </span>

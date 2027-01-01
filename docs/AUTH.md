@@ -2,9 +2,10 @@
 
 [Documentation index](README.md) · [Project overview](../README.md)
 
-Personal mode is the default. In School mode, the configured teacher bootstraps
-the installation and other teachers join by private invitation. See
-[School mode](WORKSPACES.md) for setup, memberships and migration.
+Personal mode is the default for an individual installation. School mode is
+invite-only for a team running its own installation. Hosted mode is for the
+public SaaS: teachers sign up with Google, GitHub or a confirmed email and
+password, and receive an isolated workspace. See [workspaces](WORKSPACES.md) for memberships and roles.
 
 ## Local setup
 
@@ -46,21 +47,30 @@ account; it is not a master reset key for other teachers.
 
 All configuration is server-side. Do not use `VITE_` variables for these values.
 
-| Variable                                | Purpose                                                                          |
-| --------------------------------------- | -------------------------------------------------------------------------------- |
-| `FUNKWIZ_MODE`                          | Optional `personal` (default) or `school`; School enables invite-only workspaces |
-| `BETTER_AUTH_URL`                       | Exact app origin, such as `http://127.0.0.1:3000` locally                        |
-| `BETTER_AUTH_SECRET`                    | Random secret of at least 32 characters                                          |
-| `TEACHER_EMAIL`                         | Personal teacher address; bootstrap/operator address in School mode              |
-| `TEACHER_SETUP_TOKEN`                   | Private token of at least 32 characters for registration and password recovery   |
-| `GOOGLE_CLIENT_ID`                      | Optional Google OAuth web client ID                                              |
-| `AUTH_EMAIL_PROVIDER`                   | Deployment default: `resend`, `cloudflare`, or `smtp`                            |
-| `CLOUDFLARE_EMAIL_REMOTE`               | Explicit opt-in after configuring a real remote binding locally                  |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE` | SMTP server and TLS connection settings                                          |
-| `SMTP_USER`, `SMTP_PASSWORD`            | Private SMTP login credentials                                                   |
-| `RESEND_API_KEY`                        | Optional Resend API key for password-reset delivery                              |
-| `AUTH_EMAIL_FROM`                       | Verified sender email address for password resets                                |
-| `GOOGLE_CLIENT_SECRET`                  | Optional matching Google OAuth client secret                                     |
+| Variable                                     | Purpose                                                                           |
+| -------------------------------------------- | --------------------------------------------------------------------------------- |
+| `FUNKWIZ_MODE`                               | `personal` (default), `school` (invite-only team), or hosted SaaS `hosted`        |
+| `BETTER_AUTH_URL`                            | Exact app origin, such as `http://127.0.0.1:3000` locally                         |
+| `BETTER_AUTH_SECRET`                         | Random secret of at least 32 characters                                           |
+| `TEACHER_EMAIL`                              | Personal teacher address; bootstrap/operator address in School mode               |
+| `TEACHER_SETUP_TOKEN`                        | Private token of at least 32 characters for registration and password recovery    |
+| `GOOGLE_CLIENT_ID`                           | Optional Google OAuth web client ID                                               |
+| `AUTH_EMAIL_PROVIDER`                        | Deployment default: `resend`, `cloudflare`, or `smtp`                             |
+| `CLOUDFLARE_EMAIL_REMOTE`                    | Explicit opt-in after configuring a real remote binding locally                   |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`      | SMTP server and TLS connection settings                                           |
+| `SMTP_USER`, `SMTP_PASSWORD`                 | Private SMTP login credentials                                                    |
+| `RESEND_API_KEY`                             | Optional Resend API key for password-reset delivery                               |
+| `AUTH_EMAIL_FROM`                            | Verified sender email address for password resets                                 |
+| `GOOGLE_CLIENT_SECRET`                       | Optional matching Google OAuth client secret                                      |
+| `GITHUB_CLIENT_ID`                           | Hosted mode only: GitHub OAuth app client ID                                      |
+| `GITHUB_CLIENT_SECRET`                       | Hosted mode only: matching GitHub OAuth client secret                             |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Hosted mode only: both enable a Cloudflare Turnstile check on signup and recovery |
+| `LEGAL_OPERATOR_NAME`, `LEGAL_CONTACT_EMAIL` | Hosted mode only: both publish the privacy and terms pages                        |
+
+The hosted service uses `FUNKWIZ_MODE=hosted`. It needs at least one working
+sign-in method and shows only the configured ones: Google, GitHub, and
+email/password when email delivery is configured. See [hosted sign-in](#hosted-sign-in).
+Billing and plan entitlements are not enabled yet.
 
 Without the required URL, secret, and teacher email, sign-in fails closed and the
 login page shows a setup message. Google is enabled only when **both** Google
@@ -83,16 +93,51 @@ secret in `.dev.vars`, then restart the development server. For production, use
 Worker secrets. Restrict the Google consent application's audience as appropriate
 for your Google project.
 
-Use the configured bootstrap teacher email with Google for the first account.
-Invited School teachers use their invited email address. Newly created Google
-users must have a verified email. Better Auth can link that trusted Google
-identity to the existing account. If you start with Google, open **Teacher account** in
-the workspace and add a password to enable email/password sign-in as well.
+For Personal and School installs, use the configured bootstrap teacher email
+with Google for the first account. Invited School teachers use their invited
+email address. Newly created Google users must have a verified email. Better
+Auth can link that trusted Google identity to the existing account. On an
+individual install, you can also add a password under **Teacher account**.
 
 Google's real consent/callback flow requires real credentials and has not been
-tested against a live Google account. Automated checks use fake test-only values
-to verify provider visibility and registration behavior; they do not contact
-Google.
+tested against a live Google account. The same is true of GitHub.
+
+## Hosted sign-in
+
+Each new account with a verified email gets a `free` tenant and a private
+workspace with the `owner` role. Configure credentials only as Cloudflare Worker
+secrets; never expose them through `VITE_` variables.
+
+- **Google and GitHub:** the provider must report the email as verified. For
+  GitHub, create an [OAuth app](https://github.com/settings/developers) with the
+  callback `https://YOUR_APP_ORIGIN/api/auth/callback/github`. Providers that
+  report the same verified email share one account.
+- **Email and password:** requires a configured [email provider](#configuration).
+  The deployment's `AUTH_EMAIL_PROVIDER` applies; it cannot be changed in the app.
+  A new account has no workspace or session until its email is confirmed. Links
+  last one hour and open a page with a button, so mail scanners cannot confirm
+  an account. Signing in before confirming sends a new link.
+- **Existing addresses:** signup and recovery respond the same way whether or not
+  an address has an account. Its owner receives an email with a link to choose a
+  new password.
+- **Unconfirmed signups:** Google and GitHub refuse to join an account whose email
+  was never confirmed, because someone else may have chosen its password. The
+  owner claims it through **Forgot your password?**, which replaces that password.
+- Each address receives at most five confirmation or recovery emails an hour.
+- Setup codes are not used.
+
+### Deleting a hosted account
+
+Teachers can delete their own account under **Account settings** in Hosted mode.
+It needs a sign-in from the past hour and their typed email address.
+
+- Drafts, sign-in methods, sessions and any workspace only they belong to are deleted.
+- Shared quizzes and finished reports in other people's workspaces pass to the
+  longest-standing owner there. Activity entries stay, shown as "Deleted account".
+- It is refused while they have an open game, or are the only owner of a
+  workspace with other members.
+
+Database backups made earlier still contain the account until they expire.
 
 ## Passwords and sessions
 
@@ -104,7 +149,7 @@ Google.
 - Better Auth's origin/CSRF protections remain enabled. Authentication requests
   use a database-backed rate limiter and Cloudflare's connecting IP header.
 - Password recovery is available from **Forgot your password?** on the sign-in page.
-  Email verification is still a separate, unimplemented feature.
+  Email confirmation applies to Hosted mode only.
 
 ## Recover a password
 

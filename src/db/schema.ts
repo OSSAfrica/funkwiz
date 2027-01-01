@@ -1,6 +1,7 @@
 import {
   index,
   integer,
+  primaryKey,
   sqliteTable,
   text,
   uniqueIndex,
@@ -81,6 +82,19 @@ export const rateLimit = sqliteTable("rate_limit", {
   count: integer("count").notNull(),
   lastRequest: integer("last_request").notNull(),
 });
+export const quizAiUsage = sqliteTable(
+  "quiz_ai_usage",
+  {
+    scopeType: text("scope_type", {
+      enum: ["user", "workspace", "installation"],
+    }).notNull(),
+    scopeId: text("scope_id").notNull(),
+    dayKey: text("day_key").notNull(),
+    generationCount: integer("generation_count").notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.scopeType, table.scopeId] })],
+);
 export const quiz = sqliteTable(
   "quiz",
   {
@@ -158,6 +172,19 @@ export const organization = sqliteTable("organization", {
   metadata: text("metadata"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
 });
+export const hostedTenant = sqliteTable("hosted_tenant", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  organizationId: text("organization_id")
+    .notNull()
+    .unique()
+    .references(() => organization.id, { onDelete: "cascade" }),
+  plan: text("plan", { enum: ["free"] })
+    .notNull()
+    .default("free"),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+});
 export const member = sqliteTable(
   "member",
   {
@@ -204,9 +231,10 @@ export const workspaceAudit = sqliteTable("workspace_audit", {
   workspaceId: text("workspace_id")
     .notNull()
     .references(() => organization.id, { onDelete: "cascade" }),
-  actorId: text("actor_id")
-    .notNull()
-    .references(() => user.id),
+  // Null once the person has deleted their account.
+  actorId: text("actor_id").references(() => user.id, {
+    onDelete: "set null",
+  }),
   action: text("action").notNull(),
   subjectId: text("subject_id"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),

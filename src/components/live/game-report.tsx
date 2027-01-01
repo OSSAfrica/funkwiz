@@ -1,4 +1,5 @@
 import { scoringFor } from "@/lib/live/scoring";
+import { DeleteReport } from "@/components/reports/delete-report";
 import { ReportDownload } from "@/components/reports/report-download";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, Check, Target, Trophy, Users, X } from "lucide-react";
@@ -11,9 +12,10 @@ export function GameReportScreen({ report }: { report: GameReport | null }) {
     return (
       <main className="live-wait-page">
         <LiveBrand />
-        <h1>This report isn’t ready yet.</h1>
+        <h1>This report isn’t available.</h1>
         <p>
-          It may still be saving, or this report isn’t in your teacher account.
+          It may still be saving, it may have been deleted, or it isn’t in your
+          teacher account.
         </p>
         <Button asChild>
           <Link to="/">Back to your library</Link>
@@ -50,7 +52,10 @@ export function GameReportScreen({ report }: { report: GameReport | null }) {
               })}
             </p>
           </div>
-          <ReportDownload report={report} />
+          <div className="flex flex-wrap items-start gap-3">
+            <ReportDownload report={report} />
+            <DeleteReport id={report.id} title={report.title} />
+          </div>
         </div>
         <div className="report-stat-grid">
           <div>

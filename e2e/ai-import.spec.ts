@@ -8,6 +8,7 @@ test("copies an AI prompt with the JSON sample, falls back to manual copy, and p
   await page
     .getByRole("button", { name: "Import questions", exact: true })
     .click();
+  await page.getByRole("tab", { name: "Import JSON", exact: true }).click();
   await page
     .getByRole("button", { name: "Use example JSON", exact: true })
     .click();

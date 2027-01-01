@@ -15,6 +15,15 @@ export default defineConfig({
   },
   projects: [
     {
+      name: "hosted",
+      testMatch: "**/hosted.spec.ts",
+      use: {
+        ...devices["Desktop Chrome"],
+        baseURL: "http://127.0.0.1:3103",
+        storageState: { cookies: [], origins: [] },
+      },
+    },
+    {
       name: "school",
       testMatch: "**/school.spec.ts",
       use: {
@@ -28,6 +37,7 @@ export default defineConfig({
       testIgnore: [
         "**/google.spec.ts",
         "**/school.spec.ts",
+        "**/hosted.spec.ts",
         "**/account-settings.spec.ts",
         "**/password-recovery.spec.ts",
         "**/capacity.spec.ts",
@@ -42,6 +52,7 @@ export default defineConfig({
       testIgnore: [
         "**/google.spec.ts",
         "**/school.spec.ts",
+        "**/hosted.spec.ts",
         "**/account-settings.spec.ts",
         "**/password-recovery.spec.ts",
         "**/capacity.spec.ts",
@@ -83,6 +94,15 @@ export default defineConfig({
     },
   ],
   webServer: [
+    {
+      command:
+        "bun scripts/prepare-e2e.ts hosted && bun run db:migrate:e2e-hosted && bun run dev --mode e2e-hosted --port 3103 --host 127.0.0.1",
+      url: "http://127.0.0.1:3103",
+      // Cold Workers/SSR compilation can exceed a minute on contributor laptops.
+      timeout: 120_000,
+      reuseExistingServer: false,
+      env: { WRANGLER_LOG_PATH: "/tmp/funkwiz-hosted-playwright.log" },
+    },
     {
       command:
         "bun scripts/prepare-e2e.ts school && bun run db:migrate:e2e-school && bun run dev --mode e2e-school --port 3102 --host 127.0.0.1",

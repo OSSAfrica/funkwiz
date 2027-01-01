@@ -7,6 +7,10 @@ production configuration, resource IDs, secrets, logs and build output belong in
 the Git-ignored `.deploy/` directory. The deploy button continues to provision a
 separate installation for each person using the public template.
 
+For multiple installations, set `FUNKWIZ_DEPLOY_DIR` to a directory beneath
+`.deploy/` (for example `.deploy/official-hosted`). This keeps each target,
+secret set and build output separate. The default remains `.deploy/`.
+
 ## Private target
 
 Authenticate using `bunx wrangler login`. Create a D1 database in your intended
@@ -23,6 +27,11 @@ Cloudflare account, then create `.deploy/target.json` with your own values:
 }
 ```
 
+For a Cloudflare-managed Worker custom domain, include a `customDomain` field
+matching the origin hostname, for example `"customDomain": "quiz.example.com"`.
+The private deploy creates the custom domain and DNS binding through Wrangler;
+the zone must belong to the configured Cloudflare account.
+
 Never force-add this directory to Git. Do not paste the generated secrets into an
 issue, pull request or chat. A custom domain can be used after it is configured
 for your Worker; its HTTPS origin must match the target and authentication settings.
@@ -34,9 +43,10 @@ bun run deploy:private:dry-run
 bun run deploy:private
 ```
 
-Both commands generate `.deploy/wrangler.json` from the current public template,
-substituting your private target. They build into `.deploy/dist/`, leaving the
-public `dist/` separate. The first run creates `.deploy/secrets.json` containing
+Both commands generate `wrangler.json` in the selected deployment directory from
+the current public template, substituting your private target. They build into
+that directory's `dist/`, leaving the public `dist/` separate. The first run
+creates `secrets.json` containing
 the teacher email, app origin and two independent random secrets. Existing secrets
 are preserved, and a target/settings mismatch stops the command for review.
 If a public template supplies a variable with the same name as a private secret,
@@ -73,10 +83,70 @@ in your own terminal:
 bun run setup:code --production
 ```
 
+For a non-default deployment directory, pass the same `FUNKWIZ_DEPLOY_DIR` value
+to the setup command.
+
 Store this code in a password manager. It also enables password recovery and is
 different from your local development code. No local accounts, quizzes or reports
 are uploaded by deployment; import quiz JSON through the teacher interface as needed.
 Google and email remain optional and require separate configuration.
+
+## Enable hosted SaaS signup
+
+The public `funkwiz.ossafrica.org` deployment starts in owner-only Personal mode.
+To enable hosted signup, create a Google OAuth web client and a GitHub OAuth app
+with these redirect URIs:
+
+```text
+https://funkwiz.ossafrica.org/api/auth/callback/google
+https://funkwiz.ossafrica.org/api/auth/callback/github
+```
+
+Add these to the ignored `.deploy/official-hosted/secrets.json`:
+
+- `FUNKWIZ_MODE` set to `hosted`
+- `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`
+- `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`
+- `AUTH_EMAIL_FROM` and an email provider's settings for email/password accounts.
+  For Cloudflare Email, set `AUTH_EMAIL_PROVIDER` to `cloudflare` and use a sender
+  on a domain with Email Sending enabled; the deploy script adds the `EMAIL`
+  binding. For Resend, set `RESEND_API_KEY`
+
+- `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` from a Cloudflare Turnstile
+  widget for this domain, to block automated signups and recovery requests
+- `LEGAL_OPERATOR_NAME` and `LEGAL_CONTACT_EMAIL`
+
+Review `/privacy` and `/terms` before setting the last two. Until both are set,
+those pages are marked as drafts and the sign-in page does not link to them.
+
+A sign-in method without its settings stays hidden. Then deploy that target:
+
+```sh
+FUNKWIZ_DEPLOY_DIR=.deploy/official-hosted bun run deploy:private
+```
+
+### Switching an existing Personal installation
+
+Back up the database first. The switch keeps every quiz and report. The teacher
+is asked to sign in again, and that sign-in creates their workspace and moves
+their quizzes and finished games into it. Quizzes stay private. A game still in
+play moves at the next sign-in after it ends.
+
+If the teacher account uses a password and its email was never confirmed, sign in
+with that password first and open the confirmation link that is emailed. Google and
+GitHub refuse to join an unconfirmed account. Email delivery must therefore work
+before the switch. Do not switch back to Personal mode afterwards: work that
+belongs to a workspace is not shown there.
+
+### Accounts and limits
+
+Each account with a verified email gets a Free tenant and a private owner
+workspace. See [hosted sign-in](AUTH.md#hosted-sign-in). Personal and School
+deployments retain their existing password and setup-code flows.
+Each workspace gets 20 AI drafts per UTC day unless `QUIZ_AI_DAILY_LIMIT` sets
+another positive limit. All workspaces together get 200 unless
+`QUIZ_AI_TOTAL_DAILY_LIMIT` sets another positive limit. These count requests,
+not cost, so also watch provider spending. Billing and paid-plan limits remain future work.
 
 ## Before pushing source
 

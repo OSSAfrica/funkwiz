@@ -1,4 +1,4 @@
-> **Personal deployment template.** Generated from source commit `295259868ea8f963ba75b52bf504911d9f5e3e82`. The mode is preselected in `wrangler.jsonc`. Contribute application changes to the upstream main branch.
+> **Personal deployment template.** Generated from source commit `ce075248712b15579ca82c33be9c06b1d2348709`. The mode is preselected in `wrangler.jsonc`. Contribute application changes to the upstream main branch.
 
 # Funkwiz
 
@@ -45,8 +45,10 @@ and _student_, but the same host-and-player flow works for trainers and groups.
 
 ## How a game works
 
-1. **Make a quiz.** Write four-choice questions or import a JSON question set and
-   review it before saving. You can also start with the included examples.
+1. **Make a quiz.** Write four-choice questions, generate a draft from pasted
+   text or lesson files and images, or import a JSON question set. Review it
+   before saving. You can
+   also start with the included examples.
 2. **Choose your pace.** Give each question its own timer, decide where questions
    appear, and choose manual or automatic progression.
 3. **Invite the room.** Open **Host live** and share the six-digit code, join link
@@ -72,15 +74,15 @@ joining, the student phone view, dark mode and PDF/CSV/JSON report exports.
 
 ## What is available today?
 
-| Area                 | Included                                                                                         |
-| -------------------- | ------------------------------------------------------------------------------------------------ |
-| Quiz authoring       | Manual editing, examples, JSON imports, per-question or common time limits                       |
-| Live games           | QR/code joining, reconnects, locked answers, server-controlled timers and leaderboards           |
-| Host controls        | Pause/resume, early reveal, manual/automatic progression and adjustable question visibility      |
-| Reports              | Private results, workspace-scoped Admin visibility in School mode, themed PDF/CSV/JSON downloads |
-| Teacher access       | Email/password, private-code recovery, optional Google sign-in and reset emails                  |
-| Appearance and sound | Light/dark/system themes, reduced-motion support, optional marimba music and sound effects       |
-| Self-hosting         | Cloudflare deployment, separate private configuration and local development with Bun             |
+| Area                 | Included                                                                                          |
+| -------------------- | ------------------------------------------------------------------------------------------------- |
+| Quiz authoring       | Manual editing, examples, JSON imports, source-text AI drafts, per-question or common time limits |
+| Live games           | QR/code joining, reconnects, locked answers, server-controlled timers and leaderboards            |
+| Host controls        | Pause/resume, early reveal, manual/automatic progression and adjustable question visibility       |
+| Reports              | Private results, workspace-scoped Admin visibility in School mode, themed PDF/CSV/JSON downloads  |
+| Teacher access       | Email/password, private-code recovery, optional Google sign-in and reset emails                   |
+| Appearance and sound | Light/dark/system themes, reduced-motion support, optional marimba music and sound effects        |
+| Self-hosting         | Cloudflare deployment, separate private configuration and local development with Bun              |
 
 **Choose Personal or School mode.** Personal is the default single-teacher
 experience. Opt-in [School mode](docs/WORKSPACES.md) adds invited teachers,

@@ -1,5 +1,5 @@
 import { accountCopy } from "./account-copy";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import {
   ArrowRight,
   Eye,
@@ -7,6 +7,7 @@ import {
   KeyRound,
   LoaderCircle,
   LockKeyhole,
+  Mail,
 } from "lucide-react";
 import { Link, useRouter } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
@@ -15,34 +16,61 @@ import { Label } from "@/components/ui/label";
 import { AuthLayout } from "./auth-layout";
 import { useHydrated } from "@/lib/use-hydrated";
 import { authClient } from "@/lib/auth-client";
+import { ProviderButtons } from "./provider-buttons";
+import { Turnstile, waitForCheck } from "./turnstile";
+import { ConfirmationSent } from "./verify-email";
+
+export type OAuthError = "failed" | "unlinked" | "unverified";
+const oauthErrors: Record<OAuthError, string> = {
+  failed: "Sign-in did not complete. Please try again.",
+  unlinked:
+    "This email already has an account that was never confirmed. Use “Forgot your password?” to claim it, then try again.",
+  unverified:
+    "Your provider has not verified this email address. Verify it there, or sign up with a password.",
+};
 
 type LoginOptions = {
   school?: boolean;
+  hosted?: boolean;
   configured: boolean;
   googleEnabled: boolean;
+  githubEnabled: boolean;
+  passwordEnabled: boolean;
   registrationOpen: boolean;
+  turnstileSiteKey?: string;
+  legal?: boolean;
 };
 export function SignInScreen({
   options,
   oauthError,
 }: {
   options: LoginOptions;
-  oauthError: boolean;
+  oauthError?: OAuthError;
 }) {
-  const copy = accountCopy(Boolean(options.school));
+  const copy = accountCopy(Boolean(options.school), Boolean(options.hosted));
   const [setup, setSetup] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(
     oauthError
-      ? "Google sign-in did not complete. Try again with your teacher account, or use your password."
+      ? options.hosted
+        ? oauthErrors[oauthError]
+        : "Google sign-in did not complete. Try again with your teacher account, or use your password."
       : "",
   );
+  const [confirming, setConfirming] = useState("");
+  const [check, setCheck] = useState({ token: "", attempt: 0 });
+  const hosted = Boolean(options.hosted);
   const router = useRouter();
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
     const email = String(fields.get("email")).trim().toLowerCase();
     const password = String(fields.get("password"));
+    const checked = setup && Boolean(options.turnstileSiteKey);
+    if (checked && !check.token) {
+      setError(waitForCheck);
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -54,11 +82,15 @@ export function SignInScreen({
               name: String(fields.get("name")).trim(),
               callbackURL: `${location.origin}/`,
             },
-            {
-              headers: {
-                "x-teacher-setup-code": String(fields.get("code")).trim(),
-              },
-            },
+            hosted
+              ? checked
+                ? { headers: { "x-captcha-response": check.token } }
+                : undefined
+              : {
+                  headers: {
+                    "x-teacher-setup-code": String(fields.get("code")).trim(),
+                  },
+                },
           )
         : await authClient.signIn.email({
             email,
@@ -66,9 +98,17 @@ export function SignInScreen({
             callbackURL: `${location.origin}/`,
           });
       if (result.error) {
+        if (result.error.code === "EMAIL_NOT_VERIFIED") {
+          setConfirming(email);
+          return;
+        }
         setError(
           result.error.message || "Sign-in did not complete. Please try again.",
         );
+        return;
+      }
+      if (hosted && setup) {
+        setConfirming(email);
         return;
       }
       await router.navigate({ to: "/" });
@@ -78,28 +118,31 @@ export function SignInScreen({
       );
     } finally {
       setBusy(false);
+      if (checked)
+        setCheck(({ attempt }) => ({ token: "", attempt: attempt + 1 }));
     }
   }
-  async function signInGoogle() {
-    setBusy(true);
-    setError("");
-    try {
-      const result = await authClient.signIn.social({
-        provider: "google",
-        callbackURL: `${location.origin}/`,
-        errorCallbackURL: `${location.origin}/login?error=google`,
-      });
-      if (result.error) {
-        setError(
-          "Google sign-in could not start. Please try email and password.",
-        );
-      }
-    } catch {
-      setError("Google sign-in could not start. Please try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
+  if (confirming)
+    return (
+      <AuthLayout>
+        <div className="auth-form-card reveal-in">
+          <span className="auth-welcome-icon">
+            <Mail size={27} />
+          </span>
+          <div className="eyebrow">ALMOST THERE</div>
+          <h2>Check your inbox.</h2>
+          <ConfirmationSent
+            email={confirming}
+            callbackURL={`${location.origin}/`}
+            onBack={() => {
+              setConfirming("");
+              setSetup(false);
+            }}
+          />
+        </div>
+      </AuthLayout>
+    );
+  const providers = options.googleEnabled || options.githubEnabled;
   return (
     <AuthLayout>
       <div className="auth-form-card reveal-in">
@@ -111,46 +154,65 @@ export function SignInScreen({
         <p>{setup ? copy.setupDescription : copy.signInDescription}</p>
         {!options.configured ? (
           <div className="auth-setup-note">
-            <strong>Your workspace needs its first setup.</strong>
+            <strong>
+              {options.hosted
+                ? "Sign-in is not configured yet."
+                : "Your workspace needs its first setup."}
+            </strong>
             <p>
-              Configure the teacher email, authentication URL, and private
-              secrets on the server, then restart the app.
+              {options.hosted
+                ? "The hosted service is being prepared. Please try again later."
+                : "Configure the teacher email, authentication URL, and private secrets on the server, then restart the app."}
             </p>
           </div>
         ) : (
           <>
-            {options.googleEnabled && (
-              <>
-                <Button
-                  variant="outline"
-                  className="google-button"
-                  disabled={busy}
-                  onClick={signInGoogle}
-                >
-                  <span className="google-letter" aria-hidden="true">
-                    G
-                  </span>
-                  Continue with Google
-                </Button>
-                <div className="auth-divider">
-                  <span>or use your email</span>
-                </div>
-              </>
+            <ProviderButtons
+              google={options.googleEnabled}
+              github={options.githubEnabled}
+              disabled={busy}
+              callbackURL={() => `${location.origin}/`}
+              onBusy={setBusy}
+              onError={setError}
+            />
+            {providers && options.passwordEnabled && (
+              <div className="auth-divider">
+                <span>or use your email</span>
+              </div>
             )}
-            <form onSubmit={submit} className="auth-form" aria-busy={busy}>
-              <CredentialFields
-                setup={setup}
-                school={Boolean(options.school)}
-                busy={busy}
-                error={error}
-              />
-            </form>
-            {!setup && (
+            {!options.passwordEnabled && error && (
+              <p role="alert" className="form-error">
+                {error}
+              </p>
+            )}
+            {options.passwordEnabled && (
+              <form onSubmit={submit} className="auth-form" aria-busy={busy}>
+                <CredentialFields
+                  setup={setup}
+                  school={Boolean(options.school)}
+                  hosted={hosted}
+                  busy={busy}
+                  error={error}
+                  securityCheck={
+                    setup && options.turnstileSiteKey ? (
+                      <Turnstile
+                        key={check.attempt}
+                        siteKey={options.turnstileSiteKey}
+                        onToken={(token) =>
+                          setCheck((current) => ({ ...current, token }))
+                        }
+                      />
+                    ) : null
+                  }
+                />
+              </form>
+            )}
+            {!setup && options.passwordEnabled && (
               <p className="auth-mode-switch">
                 <Link to="/forgot-password">Forgot your password?</Link>
               </p>
             )}
-            {options.registrationOpen && (
+            {options.registrationOpen && options.passwordEnabled && (
               <p className="auth-mode-switch">
                 {setup ? "Already have your account?" : "First time here?"}
                 <button
@@ -166,9 +228,28 @@ export function SignInScreen({
             )}
             <AccountSetupNotes
               setup={setup}
-              school={Boolean(options.school)}
-              googleSetup={options.googleEnabled && options.registrationOpen}
+              school={Boolean(options.school) && !hosted}
+              googleSetup={
+                !options.hosted &&
+                options.googleEnabled &&
+                options.registrationOpen
+              }
             />
+            {options.legal && (
+              <p className="auth-private-note">
+                <span>
+                  By continuing, you agree to the{" "}
+                  <Link to="/terms" className="underline">
+                    Terms
+                  </Link>{" "}
+                  and have read the{" "}
+                  <Link to="/privacy" className="underline">
+                    Privacy notice
+                  </Link>
+                  .
+                </span>
+              </p>
+            )}
             {!setup && (
               <p className="auth-private-note">
                 <LockKeyhole size={13} />
@@ -185,15 +266,19 @@ export function SignInScreen({
 function CredentialFields({
   setup,
   school,
+  hosted,
   busy,
   error,
+  securityCheck,
 }: {
   setup: boolean;
   school: boolean;
+  hosted: boolean;
   busy: boolean;
   error: string;
+  securityCheck: ReactNode;
 }) {
-  const copy = accountCopy(school);
+  const copy = accountCopy(school, hosted);
   const [visible, setVisible] = useState(false);
   const hydrated = useHydrated();
   return (
@@ -246,7 +331,7 @@ function CredentialFields({
           </button>
         </div>
       </div>
-      {setup && (
+      {setup && !hosted && (
         <div className="space-y-2">
           <Label htmlFor="teacher-setup-code">{copy.codeLabel}</Label>
           <Input
@@ -260,6 +345,7 @@ function CredentialFields({
           <p className="auth-field-help">{copy.codeHelp}</p>
         </div>
       )}
+      {securityCheck}
       <p role="alert" className="form-error">
         {error}
       </p>

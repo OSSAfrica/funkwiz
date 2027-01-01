@@ -2,9 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   authConfigured,
+  githubProvider,
   googleProvider,
   resetEmailConfigured,
   isTeacher,
+  passwordAuthEnabled,
   trustedOrigins,
 } from "./auth-policy";
 
@@ -30,6 +32,30 @@ test("Google is omitted unless both server credentials are nonempty", () => {
     }),
     { clientId: "id", clientSecret: "secret", prompt: "select_account" },
   );
+});
+test("Hosted mode needs one working sign-in method but no configured teacher", () => {
+  const hosted = {
+    ...base,
+    TEACHER_EMAIL: undefined,
+    FUNKWIZ_MODE: "hosted",
+  };
+  const github = { GITHUB_CLIENT_ID: "id", GITHUB_CLIENT_SECRET: "secret" };
+  const email = {
+    RESEND_API_KEY: "key",
+    AUTH_EMAIL_FROM: "quiz@example.test",
+  };
+  assert.equal(authConfigured(hosted), false);
+  assert.equal(authConfigured({ ...hosted, GITHUB_CLIENT_ID: "id" }), false);
+  for (const method of [
+    { GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "secret" },
+    github,
+    email,
+  ])
+    assert.equal(authConfigured({ ...hosted, ...method }), true);
+  assert.equal(passwordAuthEnabled(hosted), false);
+  assert.equal(passwordAuthEnabled({ ...hosted, ...email }), true);
+  assert.equal(passwordAuthEnabled(base), true);
+  assert.equal(githubProvider({ ...base, ...github }), undefined);
 });
 test("teacher access requires the exact normalized email", () => {
   assert.equal(isTeacher(" TEACHER@EXAMPLE.TEST ", base), true);

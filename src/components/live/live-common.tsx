@@ -1,3 +1,4 @@
+import { PersonAvatar } from "@/components/person-avatar";
 import {
   scoringSummary,
   scoringFor,
@@ -191,6 +192,7 @@ export function Leaderboard({
                   ? ["🥇", "🥈", "🥉"][player.rank - 1]
                   : player.rank}
               </span>
+              <PersonAvatar seed={player.nickname} size={32} />
               <strong>
                 {player.nickname}
                 {scoring.type === "accuracy-first" && (

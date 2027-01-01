@@ -1,3 +1,4 @@
+import { PersonAvatar } from "@/components/person-avatar";
 import { Podium } from "./celebration";
 import { scoringFor, scoringSummary } from "@/lib/live/scoring";
 import { useState } from "react";
@@ -443,6 +444,7 @@ function HostLobby({
                   player.connected ? "player-online" : "player-offline"
                 }
               />
+              <PersonAvatar seed={player.nickname} size={30} />
               <strong>{player.nickname}</strong>
               <button
                 aria-label={`Remove ${player.nickname}`}

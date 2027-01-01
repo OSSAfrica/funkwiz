@@ -1,5 +1,10 @@
 import { socialHead } from "@/lib/social";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -38,16 +43,14 @@ import {
 } from "@/components/quiz/workspace-dialog";
 import { QuizCard } from "@/components/quiz/quiz-card";
 import { readBrowserDrafts, useQuizLibrary } from "@/lib/quiz-store";
-import { AccountDialog } from "@/components/auth/account-dialog";
 import {
-  AccountMenu,
-  type AccountSection,
-} from "@/components/auth/account-menu";
-import { getEmailDeliverySettings } from "@/lib/email.functions";
-import { getTeacher, getPasswordStatus } from "@/lib/auth.functions";
+  loadAccount,
+  useAccountControls,
+} from "@/components/auth/account-controls";
+import { getTeacher } from "@/lib/auth.functions";
 import { listQuizzes } from "@/lib/quizzes.functions";
 import { RecentGames } from "@/components/live/recent-games";
-import { listLiveSessions } from "@/lib/live/reports.functions";
+import { listRecentGames } from "@/lib/live/reports.functions";
 import { openLiveRoom } from "@/lib/live/client";
 import { getWorkspaceState } from "@/lib/workspaces.functions";
 import {
@@ -58,27 +61,28 @@ import { canManageMembers } from "@/lib/workspace-policy";
 import { newQuiz } from "@/lib/quiz";
 
 export const Route = createFileRoute("/")({
+  // Lets other pages' sidebars open a library tool.
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { open?: "create" | "import" } => ({
+    open:
+      search.open === "create" || search.open === "import"
+        ? search.open
+        : undefined,
+  }),
   beforeLoad: async () => {
     const teacher = await getTeacher();
     if (!teacher) throw redirect({ to: "/login", search: {} });
     return { teacher };
   },
   loader: async () => {
-    const [quizzes, password, sessions, emailSettings, workspace] =
-      await Promise.all([
-        listQuizzes(),
-        getPasswordStatus(),
-        listLiveSessions(),
-        getEmailDeliverySettings(),
-        getWorkspaceState(),
-      ]);
-    return {
-      quizzes,
-      hasPassword: password.hasPassword,
-      sessions,
-      emailSettings,
-      workspace,
-    };
+    const [quizzes, account, recent, workspace] = await Promise.all([
+      listQuizzes(),
+      loadAccount(),
+      listRecentGames(),
+      getWorkspaceState(),
+    ]);
+    return { quizzes, account, recent, workspace };
   },
   head: ({ match }) => socialHead("app", match.context.siteOrigin),
   component: Home,
@@ -91,43 +95,23 @@ const serverReady = () => false;
 function Home() {
   const initial = Route.useLoaderData();
   const { teacher } = Route.useRouteContext();
-  const [accountOpen, setAccountOpen] = useState(false);
-  const [section, setSection] = useState<AccountSection>("account");
-  function openAccount(next: AccountSection = "account") {
-    setSection(next);
-    setAccountOpen(true);
-  }
-  const accountMenu = (
-    <AccountMenu
-      teacher={teacher}
-      hasPassword={initial.hasPassword}
-      canManageEmail={initial.emailSettings.canManage}
-      onSettings={openAccount}
-    />
-  );
+  const account = useAccountControls(teacher, initial.account);
   return (
     <>
       {initial.workspace.school && !initial.workspace.active ? (
         <SchoolWelcome
           state={initial.workspace}
           name={teacher.name}
-          accountMenu={accountMenu}
+          accountMenu={account.menu}
         />
       ) : (
         <Library
           key={`${initial.workspace.active?.id ?? "personal"}:${initial.workspace.active?.role ?? "teacher"}:${initial.quizzes.map((quiz) => quiz.id).join(",")}`}
-          accountMenu={accountMenu}
-          onAccount={() => openAccount()}
+          accountMenu={account.menu}
+          onAccount={() => account.openAccount()}
         />
       )}
-      <AccountDialog
-        open={accountOpen}
-        onOpenChange={setAccountOpen}
-        section={section}
-        teacher={teacher}
-        hasPassword={initial.hasPassword}
-        emailSettings={initial.emailSettings}
-      />
+      {account.dialog}
     </>
   );
 }
@@ -145,7 +129,17 @@ function Library({
   const { quizzes, error, busy, save, remove, migrate, share, copy } =
     useQuizLibrary(initial.quizzes);
   const [migrationError, setMigrationError] = useState("");
+  const { open } = Route.useSearch();
   const [modal, setModal] = useState<WorkspaceModal>(null);
+  useEffect(() => {
+    if (!open) return;
+    setModal(
+      open === "import"
+        ? { type: "import" }
+        : { type: "editor", quiz: newQuiz() },
+    );
+    void navigate({ to: "/", search: {}, replace: true });
+  }, [open, navigate]);
   const hydrated = useSyncExternalStore(
     subscribeHydration,
     clientReady,
@@ -198,13 +192,14 @@ function Library({
         Skip to quiz library
       </a>
       <WorkspaceSidebar
+        current="library"
         count={quizzes.length}
+        openGames={initial.recent.open}
         teacher={teacher}
         workspaceName={initial.workspace.active?.name}
         onAccount={onAccount}
         onCreate={openEditor}
         onImport={() => setModal({ type: "import" })}
-        onGuide={() => setModal({ type: "guide" })}
         onLibrary={() => {
           setFilter("all");
           setSearch("");
@@ -227,7 +222,7 @@ function Library({
             <div className="breadcrumb">
               Workspace
               <ChevronRight size={14} />
-              <span>My library</span>
+              <span>Library</span>
             </div>
           )}
           <div className="workspace-header-actions">
@@ -421,7 +416,7 @@ function Library({
             )}
           </section>
           <RecentGames
-            sessions={initial.sessions}
+            recent={initial.recent}
             workspaceReports={
               initial.workspace.school &&
               canManageMembers(initial.workspace.active?.role)
