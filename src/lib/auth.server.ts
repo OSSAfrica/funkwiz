@@ -89,6 +89,34 @@ export function createAuth(useStartCookies = true) {
       .where(eq(schema.hostedTenant.userId, user.id))
       .get();
   }
+  /**
+   * Work made before this installation became Hosted belongs to no workspace, so
+   * its owner could not see it. A game still in play moves at a later sign-in.
+   */
+  async function adoptPersonalLibrary(userId: string, organizationId: string) {
+    const now = Date.now();
+    const quizzes = "owner_id = ? AND workspace_id IS NULL";
+    const games = `${quizzes} AND (status NOT IN ('lobby', 'active') OR expires_at <= ?)`;
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO workspace_audit (id, workspace_id, actor_id, action, created_at) SELECT ?, ?, ?, 'library.migrated', ? WHERE EXISTS (SELECT 1 FROM quiz WHERE ${quizzes}) OR EXISTS (SELECT 1 FROM live_session WHERE ${games})`,
+      ).bind(
+        crypto.randomUUID(),
+        organizationId,
+        userId,
+        now,
+        userId,
+        userId,
+        now,
+      ),
+      env.DB.prepare(
+        `UPDATE quiz SET workspace_id = ?, visibility = 'private' WHERE ${quizzes}`,
+      ).bind(organizationId, userId),
+      env.DB.prepare(
+        `UPDATE live_session SET workspace_id = ? WHERE ${games}`,
+      ).bind(organizationId, userId, now),
+    ]);
+  }
   const workspaces = organization({
     roles: { owner: ownerAc, admin: adminAc, teacher: memberAc },
     creatorRole: "owner",
@@ -452,6 +480,7 @@ export function createAuth(useStartCookies = true) {
                 throw new APIError("FORBIDDEN", {
                   message: "A verified email address is required.",
                 });
+              await adoptPersonalLibrary(session.userId, tenant.organizationId);
               return {
                 data: {
                   ...session,
@@ -490,12 +519,20 @@ export async function getTeacherSession(
 ) {
   if (!authConfigured(env)) return null;
   const session = await createAuth(useStartCookies).api.getSession({ headers });
-  return session &&
-    (hostedMode(env)
-      ? session.user.emailVerified
-      : await schoolEmailAllowed(session.user.email, env))
-    ? session
-    : null;
+  if (!session) return null;
+  if (!hostedMode(env))
+    return (await schoolEmailAllowed(session.user.email, env)) ? session : null;
+  if (!session.user.emailVerified) return null;
+  // A session from before the switch to Hosted has no workspace to open. Signing
+  // in again creates one and brings the older library along.
+  if (
+    !session.session.activeOrganizationId &&
+    !(await env.DB.prepare("SELECT 1 FROM hosted_tenant WHERE user_id = ?")
+      .bind(session.user.id)
+      .first())
+  )
+    return null;
+  return session;
 }
 export async function requireTeacher(headers: Headers) {
   const session = await getTeacherSession(headers);

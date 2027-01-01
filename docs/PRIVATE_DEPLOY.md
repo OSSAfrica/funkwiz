@@ -125,6 +125,21 @@ A sign-in method without its settings stays hidden. Then deploy that target:
 FUNKWIZ_DEPLOY_DIR=.deploy/official-hosted bun run deploy:private
 ```
 
+### Switching an existing Personal installation
+
+Back up the database first. The switch keeps every quiz and report. The teacher
+is asked to sign in again, and that sign-in creates their workspace and moves
+their quizzes and finished games into it. Quizzes stay private. A game still in
+play moves at the next sign-in after it ends.
+
+If the teacher account uses a password and its email was never confirmed, sign in
+with that password first and open the confirmation link that is emailed. Google and
+GitHub refuse to join an unconfirmed account. Email delivery must therefore work
+before the switch. Do not switch back to Personal mode afterwards: work that
+belongs to a workspace is not shown there.
+
+### Accounts and limits
+
 Each account with a verified email gets a Free tenant and a private owner
 workspace. See [hosted sign-in](AUTH.md#hosted-sign-in). Personal and School
 deployments retain their existing password and setup-code flows.
