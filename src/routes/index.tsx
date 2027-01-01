@@ -47,7 +47,8 @@ import {
   loadAccount,
   useAccountControls,
 } from "@/components/auth/account-controls";
-import { getTeacher } from "@/lib/auth.functions";
+import { getLegalDetails, getTeacher } from "@/lib/auth.functions";
+import { LandingPage } from "@/components/landing/landing-page";
 import { listQuizzes } from "@/lib/quizzes.functions";
 import { RecentGames } from "@/components/live/recent-games";
 import { listRecentGames } from "@/lib/live/reports.functions";
@@ -59,6 +60,18 @@ import {
 } from "@/components/workspaces/workspace-controls";
 import { canManageMembers } from "@/lib/workspace-policy";
 import { newQuiz } from "@/lib/quiz";
+
+async function loadLibrary() {
+  const [quizzes, account, recent, workspace] = await Promise.all([
+    listQuizzes(),
+    loadAccount(),
+    listRecentGames(),
+    getWorkspaceState(),
+  ]);
+  return { quizzes, account, recent, workspace };
+}
+type LibraryData = Awaited<ReturnType<typeof loadLibrary>>;
+type Teacher = NonNullable<Awaited<ReturnType<typeof getTeacher>>>;
 
 export const Route = createFileRoute("/")({
   // Lets other pages' sidebars open a library tool.
@@ -72,29 +85,41 @@ export const Route = createFileRoute("/")({
   }),
   beforeLoad: async () => {
     const teacher = await getTeacher();
-    if (!teacher) throw redirect({ to: "/login", search: {} });
-    return { teacher };
+    if (teacher) return { teacher, service: null };
+    // A public service introduces itself. Private installations go to sign-in.
+    const service = await getLegalDetails();
+    if (!service.hosted) throw redirect({ to: "/login", search: {} });
+    return { teacher: null, service };
   },
-  loader: async () => {
-    const [quizzes, account, recent, workspace] = await Promise.all([
-      listQuizzes(),
-      loadAccount(),
-      listRecentGames(),
-      getWorkspaceState(),
-    ]);
-    return { quizzes, account, recent, workspace };
-  },
-  head: ({ match }) => socialHead("app", match.context.siteOrigin),
-  component: Home,
+  loader: ({ context }) => (context.teacher ? loadLibrary() : null),
+  head: ({ match }) =>
+    socialHead(
+      match.context.teacher ? "app" : "landing",
+      match.context.siteOrigin,
+    ),
+  component: Index,
 });
 
 const subscribeHydration = () => () => {};
 const clientReady = () => true;
 const serverReady = () => false;
 
-function Home() {
+function Index() {
   const initial = Route.useLoaderData();
-  const { teacher } = Route.useRouteContext();
+  const { teacher, service } = Route.useRouteContext();
+  return teacher && initial ? (
+    <Home teacher={teacher} initial={initial} />
+  ) : (
+    <LandingPage operator={service?.operator?.name ?? null} />
+  );
+}
+function Home({
+  teacher,
+  initial,
+}: {
+  teacher: Teacher;
+  initial: LibraryData;
+}) {
   const account = useAccountControls(teacher, initial.account);
   return (
     <>
@@ -107,6 +132,8 @@ function Home() {
       ) : (
         <Library
           key={`${initial.workspace.active?.id ?? "personal"}:${initial.workspace.active?.role ?? "teacher"}:${initial.quizzes.map((quiz) => quiz.id).join(",")}`}
+          teacher={teacher}
+          initial={initial}
           accountMenu={account.menu}
           onAccount={() => account.openAccount()}
         />
@@ -116,16 +143,18 @@ function Home() {
   );
 }
 function Library({
+  teacher,
+  initial,
   accountMenu,
   onAccount,
 }: {
+  teacher: Teacher;
+  initial: LibraryData;
   accountMenu: ReactNode;
   onAccount: () => void;
 }) {
-  const initial = Route.useLoaderData();
   const navigate = useNavigate();
   const [hosting, setHosting] = useState(false);
-  const { teacher } = Route.useRouteContext();
   const { quizzes, error, busy, save, remove, migrate, share, copy } =
     useQuizLibrary(initial.quizzes);
   const [migrationError, setMigrationError] = useState("");

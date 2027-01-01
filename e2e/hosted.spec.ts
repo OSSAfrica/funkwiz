@@ -259,7 +259,10 @@ test("a teacher deletes their account and can no longer sign in", async ({
     await confirmDelete.click();
     await expect(page).toHaveURL(/\/login/);
     await open(page, "/");
-    await expect(page).toHaveURL(/\/login/);
+    await expect(
+      page.getByRole("heading", { level: 1, name: /Great questions/ }),
+    ).toBeVisible();
+    await open(page, "/login");
     await signIn(page, email);
     await expect(page.getByRole("alert")).not.toBeEmpty();
     await expect(page).toHaveURL(/\/login/);
@@ -293,3 +296,58 @@ test("privacy and terms stay marked as drafts until adopted", async ({
     await context.close();
   }
 });
+
+for (const width of [1440, 390])
+  test(`visitors can try, join or sign up from the homepage at ${width}px`, async ({
+    browser,
+  }) => {
+    const { context, page } = await visitor(browser, width);
+    try {
+      await open(page, "/");
+      await expect(page).toHaveTitle(/free to use/);
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+        "content",
+        "index, follow",
+      );
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth - innerWidth,
+        ),
+      ).toBeLessThanOrEqual(0);
+
+      const sample = page.getByRole("region", {
+        name: "Try a sample question",
+      });
+      const status = sample.getByRole("status");
+      await sample.getByRole("button", { name: "Niger" }).click();
+      await expect(status).toContainText("Not quite.");
+      await expect(sample.getByLabel("Correct answer")).toBeVisible();
+      await sample.getByRole("button", { name: "Next question" }).click();
+      await sample.getByRole("button", { name: "₦800" }).click();
+      await expect(status).toContainText("Correct!");
+      await sample.getByRole("button", { name: "Next question" }).click();
+      await sample.getByRole("button", { name: "Kilimanjaro" }).click();
+      await expect(status).toContainText("You got 2 of 3.");
+      await sample.getByRole("button", { name: "Play again" }).click();
+      await expect(sample.getByText("1 of 3")).toBeVisible();
+
+      await page.getByText("Do students need an account?").click();
+      await expect(page.getByText("Only the teacher signs in.")).toBeVisible();
+      for (const name of ["Help", "Privacy", "Terms"])
+        await expect(
+          page.getByRole("contentinfo").getByRole("link", { name }),
+        ).toBeVisible();
+
+      await page.getByRole("link", { name: "Join a game" }).click();
+      await expect(page).toHaveURL(/\/join/);
+      await open(page, "/");
+      await page
+        .getByRole("link", { name: "Create a free account" })
+        .first()
+        .click();
+      await expect(page).toHaveURL(/\/login/);
+      await expect(page.getByLabel("Your name")).toBeVisible();
+    } finally {
+      await context.close();
+    }
+  });

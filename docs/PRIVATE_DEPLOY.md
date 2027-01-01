@@ -140,6 +140,9 @@ belongs to a workspace is not shown there.
 
 ### Accounts and limits
 
+Signed-out visitors see a public homepage at `/`. Personal and School
+installations send them to sign-in instead.
+
 Each account with a verified email gets a Free tenant and a private owner
 workspace. See [hosted sign-in](AUTH.md#hosted-sign-in). Personal and School
 deployments retain their existing password and setup-code flows.
