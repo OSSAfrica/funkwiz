@@ -107,8 +107,10 @@ Add these to the ignored `.deploy/official-hosted/secrets.json`:
 - `FUNKWIZ_MODE` set to `hosted`
 - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`
 - `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`
-- `AUTH_EMAIL_FROM` and an email provider's settings, such as `RESEND_API_KEY`,
-  for email/password accounts
+- `AUTH_EMAIL_FROM` and an email provider's settings for email/password accounts.
+  For Cloudflare Email, set `AUTH_EMAIL_PROVIDER` to `cloudflare` and use a sender
+  on a domain with Email Sending enabled; the deploy script adds the `EMAIL`
+  binding. For Resend, set `RESEND_API_KEY`
 
 - `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` from a Cloudflare Turnstile
   widget for this domain, to block automated signups and recovery requests

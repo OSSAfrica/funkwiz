@@ -63,6 +63,12 @@ export function configureDeploymentTemplate(
   return { config, pkg };
 }
 
+/** Cloudflare Email needs a Worker binding as well as its settings. */
+export function emailBinding(secrets: Record<string, unknown>) {
+  return secrets.AUTH_EMAIL_PROVIDER === "cloudflare"
+    ? { send_email: [{ name: "EMAIL" }] }
+    : {};
+}
 /** Explicit private secrets win over defaults supplied by a public template. */
 export function variablesWithoutSecrets(
   vars: Record<string, unknown> | undefined,
