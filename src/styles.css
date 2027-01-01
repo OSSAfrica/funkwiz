@@ -156,6 +156,7 @@
   gap: 7px;
 }
 .nav-item {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 13px;
@@ -173,6 +174,28 @@
 .nav-item.active {
   background: #d9edb8;
   color: #193f33;
+}
+.nav-item:not(.active):hover {
+  background: #224d40;
+  color: #f5f7ea;
+}
+.nav-tools {
+  margin-top: 21px;
+}
+.nav-tools::before {
+  content: "";
+  position: absolute;
+  inset: -14px 15px auto;
+  border-top: 1px solid #33594b;
+}
+.nav-live {
+  margin-left: auto;
+  padding: 3px 8px;
+  border-radius: 99px;
+  background: #ffcf57;
+  color: #183e34;
+  font-size: 10px;
+  font-weight: 800;
 }
 .nav-count {
   margin-left: auto;
@@ -631,32 +654,106 @@
   isolation: isolate;
 }
 .art-space {
-  background: #ded9f4;
+  background-color: #ded9f4;
   color: #57488f;
 }
 .art-nature {
-  background: #d9e8bb;
+  background-color: #d9e8bb;
   color: #4e713f;
 }
 .art-world {
-  background: #c9e1f1;
+  background-color: #c9e1f1;
   color: #3e7395;
 }
 .art-confetti {
-  background: #f9d6b2;
+  background-color: #f9d6b2;
   color: #b45631;
+}
+.art-science {
+  background-color: #c5ebe1;
+  color: #22705f;
+}
+.art-numbers {
+  background-color: #fbe394;
+  color: #7d5a07;
+}
+.art-stories {
+  background-color: #f6d0d3;
+  color: #9a3f4f;
+}
+.art-music {
+  background-color: #f3d0ec;
+  color: #8d3b80;
+}
+.art-art {
+  background-color: #ffd3c2;
+  color: #a8442a;
+}
+.art-sport {
+  background-color: #d3eda0;
+  color: #4b6b12;
+}
+.art-history {
+  background-color: #e9dbc3;
+  color: #79572f;
+}
+.art-ocean {
+  background-color: #b9e6ee;
+  color: #1b6a7d;
+}
+.art-tone-cool {
+  filter: hue-rotate(-20deg);
+}
+.art-tone-warm {
+  filter: hue-rotate(20deg);
+}
+.quiz-art::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.16;
+}
+.quiz-art:not(.art-pattern-orbits) .art-orbit {
+  display: none;
+}
+.art-pattern-dots::before {
+  background: radial-gradient(currentColor 2.5px, transparent 3px) 0 0 / 22px
+    22px;
+}
+.art-pattern-rays::before {
+  background: repeating-conic-gradient(
+    from 4deg at 50% 50%,
+    currentColor 0 10deg,
+    transparent 10deg 20deg
+  );
+  opacity: 0.09;
+}
+.art-pattern-waves::before {
+  background: repeating-radial-gradient(
+    circle at 50% 135%,
+    transparent 0 17px,
+    currentColor 17px 20px
+  );
+  opacity: 0.13;
+}
+.art-pattern-confetti::before {
+  background:
+    linear-gradient(
+        35deg,
+        transparent 46%,
+        currentColor 46% 54%,
+        transparent 54%
+      )
+      0 0 / 34px 30px,
+    radial-gradient(currentColor 3px, transparent 3.5px) 17px 12px / 46px 41px;
+  opacity: 0.14;
 }
 .art-main {
   position: absolute;
   top: 31px;
   left: calc(50% - 48px);
   transform: rotate(-14deg);
-}
-.art-nature .art-main {
-  transform: rotate(-24deg);
-}
-.art-world .art-main {
-  transform: rotate(14deg);
 }
 .art-orbit {
   position: absolute;
@@ -941,8 +1038,8 @@
   margin-bottom: 8px;
 }
 .cover-swatch {
-  height: 37px;
-  border-radius: 7px;
+  height: 46px;
+  border-radius: 9px;
   border: 2px solid transparent;
   display: grid;
   place-items: center;
@@ -1466,7 +1563,8 @@ button:active:not(:disabled) {
   }
   .brand > span:last-child,
   .workspace-label,
-  .nav-item > span,
+  .nav-count,
+  .nav-tools::before,
   .sidebar-bottom {
     display: none;
   }
@@ -1475,8 +1573,26 @@ button:active:not(:disabled) {
     gap: 12px;
   }
   .nav-item {
+    flex-direction: column;
     justify-content: center;
-    padding: 13px;
+    gap: 5px;
+    padding: 10px 2px;
+    font-size: 10px;
+  }
+  .nav-tools {
+    margin-top: 0;
+  }
+  /* The count becomes a dot; its text stays available to screen readers. */
+  .nav-live {
+    position: absolute;
+    top: 6px;
+    right: 13px;
+    width: 9px;
+    height: 9px;
+    padding: 0;
+    overflow: hidden;
+    color: transparent;
+    white-space: nowrap;
   }
   .welcome-banner {
     grid-template-columns: 1.2fr 1fr;
@@ -1527,7 +1643,9 @@ button:active:not(:disabled) {
     gap: 6px;
   }
   .nav-item {
-    padding: 10px;
+    min-width: 48px;
+    padding: 7px 4px;
+    gap: 4px;
   }
   .main-shell {
     margin-left: 0;
@@ -3197,6 +3315,45 @@ html[data-theme="dark"] .review-answer-list > .review-incorrect-answer {
 .recent-games .live-section-heading h2 {
   font-size: 26px;
 }
+.recent-games-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 15px;
+  flex-wrap: wrap;
+}
+.recent-games-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 8px;
+  padding-block: 12px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.recent-expired {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--ink-muted, #67725d);
+}
+/* Leaves room for the floating appearance button beside the pager. */
+.workspace-main.games-page {
+  padding-bottom: 96px;
+}
+.games-total {
+  margin-top: 18px;
+  font-size: 12px;
+  color: var(--ink-muted, #67725d);
+}
+.games-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 22px;
+  font-size: 12px;
+  text-align: center;
+}
 .recent-game-list {
   display: grid;
   gap: 10px;
@@ -3230,11 +3387,12 @@ html[data-theme="dark"] .review-answer-list > .review-incorrect-answer {
   font: 450 20px var(--font-display);
 }
 .recent-game-list p {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--ink-muted, #67725d);
   margin-top: 3px;
 }
 .recent-game-list a {
+  flex-shrink: 0;
   margin-left: auto;
   display: inline-flex;
   align-items: center;
@@ -4252,5 +4410,24 @@ html[data-theme="dark"] .review-answer-list > .review-incorrect-answer {
   }
   .help-scoring-card h2 {
     font-size: 24px;
+  }
+}
+@media (max-width: 480px) {
+  .sidebar .brand > span:last-child {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  .recent-game-list > article {
+    flex-wrap: wrap;
+  }
+  .recent-game-list > article > div {
+    flex: 1;
+    min-width: 0;
+  }
+  .recent-game-list > article > :is(a, .recent-expired) {
+    margin-left: 54px;
+    width: calc(100% - 54px);
+    padding-block: 5px;
   }
 }

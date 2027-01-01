@@ -1,47 +1,38 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
-import { and, desc, eq, isNull, isNotNull, or } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
+import { z } from "zod";
 import { liveSession } from "@/db/schema";
 import { database } from "@/lib/auth.server";
 import { workspaceScope } from "@/lib/workspace.server";
 import { canManageMembers } from "@/lib/workspace-policy";
+import {
+  GAMES_PER_PAGE,
+  RECENT_GAMES,
+  gamesPage,
+  type GamesPage,
+} from "./games.server";
 
-export const listLiveSessions = createServerFn({ method: "GET" }).handler(
-  async () => {
-    const scope = await workspaceScope(getRequestHeaders());
-    if (scope.school && !scope.workspaceId) return [];
-    const teacher = scope.user;
-    const rows = await database()
-      .select({
-        id: liveSession.id,
-        code: liveSession.code,
-        title: liveSession.title,
-        status: liveSession.status,
-        createdAt: liveSession.createdAt,
-        expiresAt: liveSession.expiresAt,
-      })
-      .from(liveSession)
-      .where(
-        and(
-          scope.workspaceId
-            ? eq(liveSession.workspaceId, scope.workspaceId)
-            : isNull(liveSession.workspaceId),
-          or(
-            eq(liveSession.ownerId, teacher.id),
-            scope.workspaceId && canManageMembers(scope.role)
-              ? isNotNull(liveSession.report)
-              : undefined,
-          ),
-        ),
-      )
-      .orderBy(desc(liveSession.createdAt))
-      .limit(20);
-    return rows.map((row) => ({
-      ...row,
-      expired: row.expiresAt.getTime() <= Date.now(),
-    }));
-  },
+const noGames: GamesPage = {
+  games: [],
+  total: 0,
+  open: 0,
+  page: 1,
+  pageCount: 1,
+};
+async function scopedGames(page: number, size: number) {
+  const scope = await workspaceScope(getRequestHeaders());
+  if (scope.school && !scope.workspaceId) return noGames;
+  return gamesPage(database(), scope, { page, size });
+}
+export const listRecentGames = createServerFn({ method: "GET" }).handler(() =>
+  scopedGames(1, RECENT_GAMES),
 );
+export const listGames = createServerFn({ method: "GET" })
+  .validator((value: unknown) =>
+    z.object({ page: z.number().int().min(1).max(100_000) }).parse(value),
+  )
+  .handler(({ data }) => scopedGames(data.page, GAMES_PER_PAGE));
 export const readGameReport = createServerFn({ method: "GET" })
   .validator((id: unknown) => {
     if (typeof id !== "string" || id.length > 100)

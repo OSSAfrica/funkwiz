@@ -1,4 +1,4 @@
-import { importExample } from "./quiz";
+import { covers, importExample } from "./quiz";
 
 /** A prompt for an external AI tool, not additional fields in the import JSON. */
 export const quizAiPrompt = `Create a multiple-choice quiz that I can import into Funkwiz.
@@ -21,7 +21,7 @@ REQUIRED FUNKWIZ FORMAT:
 - Return one valid JSON object only: no Markdown fences, introductory text, comments, citations or trailing commas.
 - title: a nonempty string, at most 120 characters.
 - description: an optional string, at most 500 characters.
-- cover: optional; if included use only "space", "nature", "world" or "confetti".
+- cover: optional; if included use only one of ${covers.map((cover) => `"${cover}"`).join(", ")}. Choose the closest topic.
 - questions: an array of 1–100 objects.
 - Each question has prompt (nonempty, at most 1,000 characters), answers (exactly four nonempty strings, at most 240 characters each), correctIndex (an integer from 0 to 3), and duration (an integer from 5 to 300 seconds).
 - correctIndex is ZERO-BASED: 0 = first answer, 1 = second, 2 = third, 3 = fourth.
