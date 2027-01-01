@@ -98,6 +98,10 @@ export class GameRoom extends DurableObject<Env> {
     workspaceId: string | null = null,
   ) {
     if (this.#room && this.#room.expiresAt > Date.now()) return false;
+    if (this.#finishAbandoned()) {
+      await this.#settle();
+      return false;
+    }
     if (this.#room) this.#expire();
     const room = {
       ...createRoomMeta(
@@ -375,7 +379,8 @@ export class GameRoom extends DurableObject<Env> {
   async alarm() {
     if (!this.#room) return;
     if (Date.now() >= this.#room.expiresAt) {
-      this.#expire();
+      if (this.#finishAbandoned()) await this.#settle();
+      else this.#expire();
       return;
     }
     this.#advance();
@@ -385,6 +390,10 @@ export class GameRoom extends DurableObject<Env> {
     if (!this.#room)
       throw new GameFault("No active game was found with that code.", 404);
     if (Date.now() >= this.#room.expiresAt) {
+      if (this.#finishAbandoned()) {
+        this.ctx.waitUntil(this.#settle());
+        return this.#room;
+      }
       this.#expire();
       throw new GameFault(
         "This game has expired. Ask your teacher for a new code.",
@@ -392,6 +401,23 @@ export class GameRoom extends DurableObject<Env> {
       );
     }
     return this.#room;
+  }
+  /**
+   * A game that was played but never ended still has results worth keeping.
+   * Ending it saves the report and starts the usual results window.
+   */
+  #finishAbandoned() {
+    const room = this.#room;
+    if (
+      !room ||
+      room.startedAt === null ||
+      room.phase === "finished" ||
+      room.phase === "closed" ||
+      Date.now() < room.expiresAt
+    )
+      return false;
+    this.#commit(transitionRoom(room, { type: "end" }, Date.now(), 0));
+    return true;
   }
   #playerForToken(token: string) {
     if (!token || token.length > 128) return undefined;

@@ -505,3 +505,29 @@ test("discarding a game clears its players, and only for that game", async () =>
     ).toHaveLength(0);
   });
 });
+
+test("a played game left open keeps its report when the room expires", async () => {
+  const { stub } = await room();
+  const id = await runInDurableObject(stub, (_instance, state) => {
+    const meta = JSON.parse(
+      state.storage.sql.exec<{ meta: string }>("SELECT meta FROM room").one()
+        .meta,
+    ) as RoomMeta;
+    return meta.id;
+  });
+  // The teacher revealed the last answer, then closed the laptop.
+  await rewrite(stub, {
+    phase: "reveal",
+    startedAt: Date.now() - 9 * 60 * 60 * 1000,
+    deadline: null,
+    expiresAt: Date.now() - 1,
+  });
+  await runDurableObjectAlarm(stub);
+  const saved = await env.DB.prepare(
+    "SELECT status, report FROM live_session WHERE id = ?",
+  )
+    .bind(id)
+    .first<{ status: string; report: string }>();
+  expect(saved?.status).toBe("finished");
+  expect(JSON.parse(saved!.report).playerCount).toBe(1);
+});
