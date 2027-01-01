@@ -97,8 +97,9 @@ opened per teacher. A public entry limiter allows 600 joins/state reads/socket
 connections per minute per IP; a school sharing one internet connection should
 include this in its pilot. Answer submissions use the student's room cookie.
 
-A room expires eight hours after creation. Finished rooms remain available for
-24 hours after finishing. Expiry deletes room data, player identities and answers
+A room expires eight hours after creation. A game that was started but never
+ended is finished at that point, so its report is saved. Finished rooms remain
+available for 24 hours after finishing. Expiry deletes room data, player identities and answers
 from the Durable Object. Teacher reports remain in D1; there is currently no
 report deletion interface. Treat nicknames as part of the saved classroom record.
 
