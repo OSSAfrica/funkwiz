@@ -52,9 +52,7 @@ export function ProviderButtons({
       onClick={() => signIn(provider)}
     >
       {provider === "google" ? (
-        <span className="google-letter" aria-hidden="true">
-          G
-        </span>
+        <img src="/google.svg" alt="" width="18" height="18" />
       ) : (
         <GitHubMark />
       )}

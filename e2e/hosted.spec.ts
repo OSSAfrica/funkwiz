@@ -216,6 +216,9 @@ test("a teacher deletes their account and can no longer sign in", async ({
     await field.fill("someone@example.test");
     await confirmDelete.click();
     await expect(dialog.getByText(/doesn’t match/)).toBeVisible();
+    await dialog
+      .getByRole("button", { name: "Save password" })
+      .scrollIntoViewIfNeeded();
     await page.screenshot({ path: "test-results/hosted-delete.png" });
 
     // An old sign-in, such as an unattended computer, must not be enough.

@@ -3,7 +3,7 @@ import { beforeAll, expect, test } from "vitest";
 import { applyD1Migrations } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { database } from "../src/lib/auth.server";
-import { gamesPage } from "../src/lib/live/games.server";
+import { deleteReport, gamesPage } from "../src/lib/live/games.server";
 
 const now = new Date("2027-01-01T12:00:00Z");
 const scope = (
@@ -96,4 +96,48 @@ test("workspace roles decide which games are listed and counted", async () => {
   const mine = await read(scope("ada", "one", "owner"));
   expect(mine.open).toBe(1);
   expect(mine.games.map((game) => game.expired)).toEqual([false, true, false]);
+});
+
+test("only the host or a workspace manager can delete a finished report", async () => {
+  const discarded: string[] = [];
+  const remove = (who: ReturnType<typeof scope>, id: string) =>
+    deleteReport(database(), who, id, async (_code, session) => {
+      discarded.push(session);
+    });
+  const exists = (id: string) =>
+    env.DB.prepare("SELECT 1 FROM live_session WHERE id = ?").bind(id).first();
+  for (const [who, id] of [
+    [scope("ada", "one", "teacher"), "ben-report"],
+    [scope("ada", "two", "owner"), "ben-report"],
+    [scope("ada", "one", "owner"), "other-workspace"],
+    [scope("ada", "one", "owner"), "ben-open"],
+    [scope("ben", null, null), "personal-0"],
+  ] as const)
+    expect(await remove(who, id), id).toBe(false);
+  expect(discarded).toEqual([]);
+
+  // A room that cannot be cleared keeps its report, so deletion can be retried.
+  await expect(
+    deleteReport(
+      database(),
+      scope("ada", "one", "admin"),
+      "ben-report",
+      async () => {
+        throw new Error("room unavailable");
+      },
+    ),
+  ).rejects.toThrow();
+  expect(await exists("ben-report")).not.toBeNull();
+
+  expect(await remove(scope("ada", "one", "admin"), "ben-report")).toBe(true);
+  expect(await remove(scope("ada", null, null), "personal-0")).toBe(true);
+  expect(await exists("ben-report")).toBeNull();
+  expect(await exists("personal-0")).toBeNull();
+  expect(discarded).toEqual(["ben-report", "personal-0"]);
+  const audit = await env.DB.prepare(
+    "SELECT actor_id, subject_id FROM workspace_audit WHERE action = 'report.deleted'",
+  ).all();
+  expect(audit.results).toEqual([
+    { actor_id: "ada", subject_id: "ben-report" },
+  ]);
 });

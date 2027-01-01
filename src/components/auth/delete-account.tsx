@@ -45,7 +45,7 @@ export function DeleteAccount({ email }: { email: string }) {
     setBusy(false);
   }
   return (
-    <section className="space-y-3 border-t pt-5" aria-label="Delete account">
+    <section className="space-y-3" aria-label="Delete account">
       <h3 className="text-sm font-bold">Delete your account</h3>
       <p className="text-sm text-muted-foreground">
         This permanently deletes your account, drafts, and any workspace only

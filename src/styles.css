@@ -1002,6 +1002,19 @@
   font-size: 13px;
   padding-top: 5px;
 }
+/* Separates the independent sections of a settings dialog. */
+.settings-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.settings-sections > * {
+  margin: 0;
+}
+.settings-sections > * + * {
+  padding-top: 24px;
+  border-top: 1px solid var(--line, #e1e3d6);
+}
 .dialog-scroll {
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -2083,11 +2096,6 @@ button:active:not(:disabled) {
 }
 .google-button + .google-button {
   margin-top: 12px;
-}
-.google-letter {
-  font-size: 19px;
-  font-weight: 900;
-  color: var(--ink-muted, #356ac3);
 }
 .auth-divider {
   display: flex;

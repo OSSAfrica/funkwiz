@@ -33,7 +33,7 @@ const sections: LegalSection[] = [
     title: "What we keep about students",
     text: [
       "Students need no account. They enter a nickname, and we keep their answers, response times and score. Ask students to use a nickname that does not identify them.",
-      "A live game’s data is deleted 24 hours after it finishes, or eight hours after it was created if it never does. The teacher’s report, with nicknames and results, stays until the teacher’s account or the workspace is deleted.",
+      "A live game’s data is deleted 24 hours after it finishes, or eight hours after it was created if it never does. The teacher’s report, with nicknames and results, stays until the teacher or a workspace owner or admin deletes it, or the account or workspace is deleted.",
       "Teachers and schools decide whether to use Funkwiz with their class, and are responsible for any notice or permission their students or parents need.",
     ],
   },

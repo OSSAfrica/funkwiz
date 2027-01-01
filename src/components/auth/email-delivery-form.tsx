@@ -48,11 +48,7 @@ export function EmailDeliveryForm({ initial }: { initial: Settings }) {
     }
   }
   return (
-    <form
-      onSubmit={submit}
-      className="mt-6 border-t pt-5"
-      aria-label="Password reset email settings"
-    >
+    <form onSubmit={submit} aria-label="Password reset email settings">
       <fieldset disabled={busy || !hydrated} className="space-y-3">
         <h3 className="flex items-center gap-2 text-sm font-bold">
           <Mail size={17} />

@@ -31,7 +31,7 @@ export function PhotoSettings({
     }
   }
   return (
-    <section aria-labelledby="photo-heading" className="mb-6">
+    <section aria-labelledby="photo-heading">
       <h3 id="photo-heading" className="text-sm font-bold">
         Your picture
       </h3>

@@ -428,6 +428,10 @@ export class GameRoom extends DurableObject<Env> {
     if (!(await this.#hostIsMember()))
       throw new GameFault("Workspace access has been removed.", 403);
   }
+  /** Clears a finished game's players and answers once its report is deleted. */
+  async discard(sessionId: string) {
+    if (this.#room?.id === sessionId) this.#expire();
+  }
   async refreshHostAccess() {
     if (!(await this.#hostIsMember())) {
       for (const ws of this.ctx.getWebSockets("host"))

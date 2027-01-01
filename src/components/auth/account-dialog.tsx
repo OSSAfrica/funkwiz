@@ -120,7 +120,7 @@ export function AccountDialog({
             {teacher.name} · {teacher.email}
           </DialogDescription>
         </DialogHeader>
-        <div className="dialog-scroll">
+        <div className="dialog-scroll settings-sections">
           <PhotoSettings teacher={teacher} />
           {passwordAuthEnabled && (
             <form onSubmit={submit} ref={passwordSection}>
@@ -189,17 +189,17 @@ export function AccountDialog({
               </fieldset>
             </form>
           )}
-          <div ref={emailSection}>
-            {emailSettings.canManage ? (
-              <EmailDeliveryForm initial={emailSettings} />
-            ) : (
-              !canDelete && (
+          {(emailSettings.canManage || !canDelete) && (
+            <div ref={emailSection}>
+              {emailSettings.canManage ? (
+                <EmailDeliveryForm initial={emailSettings} />
+              ) : (
                 <p className="text-sm text-muted-foreground">
                   Email delivery is managed by your installation owner.
                 </p>
-              )
-            )}
-          </div>
+              )}
+            </div>
+          )}
           {canDelete && <DeleteAccount email={teacher.email} />}
         </div>
       </DialogContent>

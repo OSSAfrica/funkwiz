@@ -79,6 +79,7 @@ to the Cloudflare account or operator-only email-delivery settings.
 | Share/unshare own quizzes                             | Yes     | Yes   | Yes                                                      |
 | View own hosted reports                               | Yes     | Yes   | Yes                                                      |
 | View other hosts' reports in this workspace           | No      | Yes   | Yes                                                      |
+| Delete other hosts' reports in this workspace         | No      | Yes   | Yes                                                      |
 | Invite Teachers/Admins and manage ordinary membership | No      | Yes   | Yes                                                      |
 | Grant/remove Owner role or remove an Owner            | No      | No    | Yes, while preserving at least one Owner                 |
 | Create additional workspaces                          | No      | No    | Yes; the bootstrap/operator account can also create them |
