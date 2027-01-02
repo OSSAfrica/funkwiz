@@ -4,6 +4,7 @@ import { classroomOrigin, type ClassroomSettings } from "./classroom-policy";
 export type AuthSettings = EmailProviderSettings &
   ClassroomSettings & {
     FUNKWIZ_MODE?: string;
+    AI_APPS_ENABLED?: string;
     DB?: D1Database;
     BETTER_AUTH_URL?: string;
     BETTER_AUTH_SECRET?: string;
@@ -28,6 +29,13 @@ export function hostedMode(settings: AuthSettings) {
 }
 export function workspaceMode(settings: AuthSettings) {
   return schoolMode(settings) || hostedMode(settings);
+}
+/** AI apps can connect to the hosted service. Other installations choose it. */
+export function aiAppsEnabled(settings: AuthSettings) {
+  return (
+    settings.AI_APPS_ENABLED === "true" ||
+    (hostedMode(settings) && settings.AI_APPS_ENABLED !== "false")
+  );
 }
 export function teacherEmail(settings: AuthSettings) {
   return settings.TEACHER_EMAIL?.trim().toLowerCase() ?? "";

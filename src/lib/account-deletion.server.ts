@@ -68,7 +68,7 @@ export async function deleteTeacher(
       "DELETE FROM invitation WHERE email = (SELECT email FROM user WHERE id = ?1)",
     ),
     run(
-      "DELETE FROM quiz_ai_usage WHERE scope_type IN ('user','own-key') AND scope_id = ?1",
+      "DELETE FROM quiz_ai_usage WHERE scope_type IN ('user','own-key','ai-app') AND scope_id = ?1",
     ),
     run("DELETE FROM verification WHERE value = ?1"),
     run("DELETE FROM user WHERE id = ?1"),

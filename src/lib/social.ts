@@ -21,6 +21,7 @@ export type SocialPage =
   | "recovery"
   | "reset"
   | "verify"
+  | "connect"
   | "host"
   | "play"
   | "report"
@@ -110,6 +111,13 @@ const pages: Record<
   verify: {
     title: "Confirm your email | Funkwiz",
     description: "One quick step before your first Funkwiz classroom quiz.",
+    image: "teacher",
+    path: "/login",
+    robots: "noindex, nofollow, noarchive",
+  },
+  connect: {
+    title: "Connect an AI app | Funkwiz",
+    description: "Choose what an AI app can do with your Funkwiz quizzes.",
     image: "teacher",
     path: "/login",
     robots: "noindex, nofollow, noarchive",
