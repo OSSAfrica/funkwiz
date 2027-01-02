@@ -4,10 +4,12 @@ import {
   setResponseHeader,
 } from "@tanstack/react-start/server";
 import { env } from "cloudflare:workers";
-import { and, desc, eq, isNotNull, isNull, or, gt } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, or, gt, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 import { randomBytes } from "node:crypto";
 import {
+  hostedTenant,
   invitation,
   member,
   organization,
@@ -16,26 +18,40 @@ import {
   liveSession,
   user,
   workspaceAudit,
+  workspaceClosing,
   workspaceDomain,
   workspaceInviteProof,
   workspaceJoinLink,
 } from "@/db/schema";
 import { createAuth, database, requireTeacher } from "./auth.server";
 import { hostedMode, isTeacher, workspaceMode } from "./auth-policy";
-import { ownPhoto } from "./avatar";
-import { canManageMembers, isWorkspaceRole } from "./workspace-policy";
+import { ownPhoto, parsePhoto } from "./avatar";
+import { PAUSED, canManageMembers, isWorkspaceRole } from "./workspace-policy";
+import {
+  cancelClosing,
+  changeMember,
+  leaveOrganization,
+  renameOrganization,
+  saveLogo,
+  startClosing,
+  transferOwnership,
+} from "./organization-control.server";
 import { invitationHash } from "./school-access.server";
-import { recordWorkspaceAction, requireWorkspace } from "./workspace.server";
+import {
+  recordWorkspaceAction,
+  requireWorkspace,
+  workspaceScope,
+} from "./workspace.server";
 import {
   INVITATIONS_PER_DAY,
   ORGANIZATIONS_PER_PERSON,
 } from "./organization-policy";
 import {
+  assertNotClosing,
   countJoinRequests,
   domainOf,
   invitationsLeft,
   joinRequests,
-  keepOut,
   organizationByEmail,
   organizationsCreated,
   rememberWorkspace,
@@ -45,6 +61,8 @@ import {
 import { sendWorkspaceInvitation } from "./auth-email.server";
 import { emailConfigured } from "./email-provider";
 import { selectedEmailProvider } from "./email-settings.server";
+
+const affected = alias(user, "affected");
 
 async function workspaceTeacher() {
   if (!workspaceMode(env)) throw new Error("Workspace mode is not enabled.");
@@ -66,6 +84,7 @@ export const getWorkspaceState = createServerFn({ method: "GET" }).handler(
         hosted: false,
         suggested: null,
         joinRequests: 0,
+        paused: [],
         memberships: [],
         active: null,
         canCreate: false,
@@ -74,13 +93,15 @@ export const getWorkspaceState = createServerFn({ method: "GET" }).handler(
         activeLegacyGames: [],
       };
     const db = database();
-    const memberships = await db
+    const everywhere = await db
       .select({
         id: organization.id,
         name: organization.name,
         role: member.role,
         kind: organizationProfile.kind,
         domain: workspaceDomain.domain,
+        closesAt: workspaceClosing.closesAt,
+        own: hostedTenant.userId,
       })
       .from(member)
       .innerJoin(organization, eq(member.organizationId, organization.id))
@@ -96,14 +117,31 @@ export const getWorkspaceState = createServerFn({ method: "GET" }).handler(
           isNotNull(workspaceDomain.verifiedAt),
         ),
       )
+      .leftJoin(
+        workspaceClosing,
+        eq(workspaceClosing.organizationId, organization.id),
+      )
+      .leftJoin(
+        hostedTenant,
+        and(
+          eq(hostedTenant.organizationId, organization.id),
+          eq(hostedTenant.userId, teacher.id),
+        ),
+      )
       .where(eq(member.userId, teacher.id));
-    const session = await createAuth().api.getSession({
-      headers: getRequestHeaders(),
-    });
-    const active =
-      memberships.find(
-        (item) => item.id === session?.session.activeOrganizationId,
-      ) ?? null;
+    const memberships = everywhere
+      .filter(({ role }) => isWorkspaceRole(role))
+      .map(({ own, ...item }) => ({ ...item, own: Boolean(own) }));
+    const { workspaceId } = await workspaceScope(getRequestHeaders());
+    const open = memberships.find((item) => item.id === workspaceId);
+    const pictures = open
+      ? await db
+          .select({ logo: organization.logo })
+          .from(organization)
+          .where(eq(organization.id, open.id))
+          .get()
+      : null;
+    const active = open ? { ...open, logo: ownPhoto(pictures?.logo) } : null;
     const [legacyQuizzes, legacyReports] = await Promise.all([
       db
         .select({ id: quiz.id })
@@ -145,6 +183,10 @@ export const getWorkspaceState = createServerFn({ method: "GET" }).handler(
           ? await countJoinRequests(env.DB, active.id)
           : 0,
       memberships,
+      // Named, so someone whose access is paused knows why a school is missing.
+      paused: everywhere
+        .filter(({ role }) => role === PAUSED)
+        .map(({ id, name }) => ({ id, name })),
       active,
       canCreate: hosted
         ? (await organizationsCreated(env.DB, teacher.id)) <
@@ -183,7 +225,7 @@ export const openWorkspaceOfQuiz = createServerFn({ method: "POST" })
     const teacher = await requireTeacher(getRequestHeaders());
     if (!workspaceMode(env)) return { opened: false };
     const row = await database()
-      .select({ id: member.organizationId })
+      .select({ id: member.organizationId, role: member.role })
       .from(quiz)
       .innerJoin(
         member,
@@ -194,7 +236,7 @@ export const openWorkspaceOfQuiz = createServerFn({ method: "POST" })
       )
       .where(and(eq(quiz.id, data), eq(quiz.ownerId, teacher.id)))
       .get();
-    if (!row) return { opened: false };
+    if (!row || !isWorkspaceRole(row.role)) return { opened: false };
     await createAuth().api.setActiveOrganization({
       headers: getRequestHeaders(),
       body: { organizationId: row.id },
@@ -275,9 +317,21 @@ export const getWorkspaceManagement = createServerFn({ method: "GET" }).handler(
           subjectId: workspaceAudit.subjectId,
           createdAt: workspaceAudit.createdAt,
           actor: user.name,
+          // A person, or the address an invitation was sent to.
+          subject: sql<
+            string | null
+          >`COALESCE(${affected.name}, ${invitation.email})`,
         })
         .from(workspaceAudit)
         .leftJoin(user, eq(workspaceAudit.actorId, user.id))
+        .leftJoin(affected, eq(workspaceAudit.subjectUserId, affected.id))
+        .leftJoin(
+          invitation,
+          and(
+            eq(workspaceAudit.subjectId, invitation.id),
+            eq(invitation.organizationId, scope.workspaceId),
+          ),
+        )
         .where(eq(workspaceAudit.workspaceId, scope.workspaceId))
         .orderBy(desc(workspaceAudit.createdAt))
         .limit(30),
@@ -349,6 +403,7 @@ export const inviteWorkspaceTeacher = createServerFn({ method: "POST" })
       throw new Error(
         "Configure an email sender before sending invitations, or use a private invitation link.",
       );
+    await assertNotClosing(env.DB, scope.workspaceId);
     const email = data.email.trim().toLowerCase();
     if (
       hostedMode(env) &&
@@ -431,76 +486,103 @@ export const changeWorkspaceMember = createServerFn({ method: "POST" })
         memberId: z.string().min(1).max(100),
         role: z.enum(["owner", "admin", "teacher"]).optional(),
         remove: z.boolean().default(false),
+        pause: z.boolean().default(false),
+        /** Who takes over the shared quizzes and reports of a removed person. */
+        handOverTo: z.string().min(1).max(100).nullish(),
       })
       .refine(
-        (value) => value.remove || value.role,
-        "Choose a role or remove the member.",
+        (value) => value.remove || value.pause || value.role,
+        "Choose a role, or pause or remove the member.",
       )
       .parse(value),
   )
   .handler(async ({ data }) => {
     const scope = await manager();
-    // Conditions run in the write statement, so concurrent changes cannot remove
-    // the last owner or apply a permission granted by a stale membership read.
-    const condition = `id = ? AND organization_id = ? AND EXISTS (SELECT 1 FROM member actor WHERE actor.user_id = ? AND actor.organization_id = ? AND actor.role IN ('owner','admin') AND (member.role != 'owner' OR actor.role = 'owner') AND (? != 'owner' OR actor.role = 'owner')) AND (role != 'owner' OR EXISTS (SELECT 1 FROM member other WHERE other.organization_id = member.organization_id AND other.role = 'owner' AND other.id != member.id))`;
-    const target = await database()
-      .select({ userId: member.userId })
-      .from(member)
-      .where(
-        and(
-          eq(member.id, data.memberId),
-          eq(member.organizationId, scope.workspaceId),
-        ),
-      )
-      .get();
-    const args = [
-      data.memberId,
+    const changed = await changeMember(
+      env.DB,
       scope.workspaceId,
       scope.user.id,
-      scope.workspaceId,
-      data.role ?? "teacher",
-    ];
-    const result = data.remove
-      ? await env.DB.prepare(`DELETE FROM member WHERE ${condition}`)
-          .bind(...args)
-          .run()
-      : await env.DB.prepare(`UPDATE member SET role = ? WHERE ${condition}`)
-          .bind(data.role!, ...args)
-          .run();
-    if (!result.meta.changes)
-      throw new Error(
-        "This change is not permitted. Keep at least one owner and refresh your membership list.",
-      );
-    if (data.remove && target) {
-      // Otherwise a join link they still have would let them straight back in.
-      await keepOut(env.DB, scope.workspaceId, target.userId);
-      const games = await database()
-        .select({ code: liveSession.code })
-        .from(liveSession)
-        .where(
-          and(
-            eq(liveSession.workspaceId, scope.workspaceId),
-            eq(liveSession.ownerId, target.userId),
-            or(
-              eq(liveSession.status, "lobby"),
-              eq(liveSession.status, "active"),
-            ),
-            gt(liveSession.expiresAt, new Date()),
-          ),
-        )
-        .limit(10);
-      await Promise.allSettled(
-        games.map((game) =>
-          env.LIVE_ROOMS.getByName(game.code).refreshHostAccess(),
-        ),
-      );
-    }
-    await recordWorkspaceAction(
-      scope.workspaceId,
-      scope.user.id,
-      data.remove ? "member.removed" : "member.role-changed",
       data.memberId,
+      data.remove
+        ? { type: "remove", handOverTo: data.handOverTo ?? null }
+        : data.pause
+          ? { type: "pause" }
+          : { type: "role", role: data.role! },
     );
+    if (changed.lostAccess)
+      await endHostAccess(scope.workspaceId, changed.userId);
+    return { success: true };
+  });
+
+/** Closes the host screens of games this person still has open here. */
+async function endHostAccess(workspaceId: string, userId: string) {
+  const games = await database()
+    .select({ code: liveSession.code })
+    .from(liveSession)
+    .where(
+      and(
+        eq(liveSession.workspaceId, workspaceId),
+        eq(liveSession.ownerId, userId),
+        or(eq(liveSession.status, "lobby"), eq(liveSession.status, "active")),
+        gt(liveSession.expiresAt, new Date()),
+      ),
+    )
+    .limit(10);
+  await Promise.allSettled(
+    games.map((game) =>
+      env.LIVE_ROOMS.getByName(game.code).refreshHostAccess(),
+    ),
+  );
+}
+
+const workspaceChange = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("rename"), name: z.string().max(200) }),
+  z.object({
+    type: z.literal("logo"),
+    logo: z.string().max(60_000).nullable(),
+  }),
+  z.object({
+    type: z.literal("transfer"),
+    memberId: z.string().min(1).max(100),
+  }),
+  z.object({ type: z.literal("leave") }),
+  z.object({ type: z.literal("close"), name: z.string().max(200) }),
+  z.object({ type: z.literal("keep-open") }),
+]);
+export type WorkspaceChange = z.infer<typeof workspaceChange>;
+
+/**
+ * Changes to the workspace itself. The page names the workspace it shows, so
+ * another tab that opened a different one can't redirect the change.
+ */
+export const changeWorkspace = createServerFn({ method: "POST" })
+  .validator((value: unknown) =>
+    z
+      .object({
+        workspaceId: z.string().min(1).max(100),
+        change: workspaceChange,
+      })
+      .parse(value),
+  )
+  .handler(async ({ data: { workspaceId, change } }) => {
+    await workspaceTeacher();
+    const scope = await requireWorkspace(getRequestHeaders());
+    if (scope.workspaceId !== workspaceId)
+      throw new Error(
+        "You have another workspace open now. Refresh this page and try again.",
+      );
+    const at = [env.DB, workspaceId, scope.user.id] as const;
+    if (change.type === "rename") await renameOrganization(...at, change.name);
+    else if (change.type === "logo")
+      await saveLogo(...at, parsePhoto(change.logo));
+    else if (change.type === "transfer")
+      await transferOwnership(...at, change.memberId);
+    else if (change.type === "leave") await leaveOrganization(...at);
+    else if (change.type === "close") {
+      if (!hostedMode(env))
+        throw new Error("Closing is for schools on hosted Funkwiz.");
+      await startClosing(...at, change.name);
+    } else await cancelClosing(...at);
     return { success: true };
   });
 
@@ -603,6 +685,7 @@ export const acceptWorkspaceInvitation = createServerFn({ method: "POST" })
       .get();
     if (!proof || proof.email !== teacher.email)
       throw new Error("Sign in using the invited email address.");
+    await assertNotClosing(env.DB, proof.workspaceId);
     await createAuth().api.acceptInvitation({
       headers: getRequestHeaders(),
       body: { invitationId: proof.id },

@@ -1,18 +1,14 @@
-import { PersonAvatar } from "@/components/person-avatar";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
 import {
   BadgeCheck,
-  Building2,
-  Check,
-  Copy,
   LoaderCircle,
   Plus,
   Settings2,
-  ShieldCheck,
   Users,
   Zap,
 } from "lucide-react";
+import { LocalDate } from "@/components/local-date";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,32 +27,27 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { canManageMembers } from "@/lib/workspace-policy";
 import {
-  cancelWorkspaceInvitation,
-  changeWorkspaceMember,
   createWorkspace,
-  getWorkspaceManagement,
-  inviteWorkspaceTeacher,
   movePersonalLibrary,
   selectWorkspace,
   type WorkspaceState,
 } from "@/lib/workspaces.functions";
 import { joinByEmail } from "@/lib/organizations.functions";
-import { invitedEmails } from "@/lib/organization-policy";
-import { Textarea } from "@/components/ui/textarea";
-import { JoiningSettings } from "./joining-settings";
+import { WorkspaceLogo } from "./workspace-logo";
+import { roleLabel } from "./role-label";
 
-const roleLabel = (role: string) =>
-  role === "owner" ? "Owner" : role === "admin" ? "Admin" : "Teacher";
-type Management = Awaited<ReturnType<typeof getWorkspaceManagement>>;
-type InviteResult = { email: string; url?: string; note: string };
-
-export function WorkspaceControls({ state }: { state: WorkspaceState }) {
+export function WorkspaceControls({
+  state,
+  managing = false,
+}: {
+  state: WorkspaceState;
+  /** The management page doesn't need a link to itself. */
+  managing?: boolean;
+}) {
   const router = useRouter();
   const [creating, setCreating] = useState(false);
-  const [managing, setManaging] = useState(false);
   const [moving, setMoving] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -87,11 +78,7 @@ export function WorkspaceControls({ state }: { state: WorkspaceState }) {
   }
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
-      <Building2
-        size={18}
-        className="shrink-0 text-primary"
-        aria-hidden="true"
-      />
+      <WorkspaceLogo logo={state.active?.logo ?? null} size={28} />
       {state.memberships.length > 0 && (
         <Select
           value={state.active?.id ?? ""}
@@ -140,15 +127,24 @@ export function WorkspaceControls({ state }: { state: WorkspaceState }) {
           <Plus size={15} /> New workspace
         </Button>
       )}
-      {state.active && canManageMembers(state.active.role) && (
-        <Button size="sm" variant="outline" onClick={() => setManaging(true)}>
-          <Settings2 size={15} /> Manage workspace
+      {state.active && !managing && (
+        <Button size="sm" variant="outline" asChild>
+          <Link to="/workspace">
+            <Settings2 size={15} />{" "}
+            {canManageMembers(state.active.role)
+              ? "Manage workspace"
+              : "Workspace details"}
+          </Link>
         </Button>
       )}
       {state.joinRequests > 0 && (
-        <span className="rounded-full bg-accent px-2.5 py-1 text-xs font-bold text-accent-foreground">
+        <Link
+          to="/workspace"
+          search={{ tab: "joining" }}
+          className="rounded-full bg-accent px-2.5 py-1 text-xs font-bold text-accent-foreground"
+        >
           {state.joinRequests} waiting to join
-        </span>
+        </Link>
       )}
       {state.active?.role === "owner" &&
         state.legacyQuizzes + state.legacyReports > 0 && (
@@ -166,6 +162,25 @@ export function WorkspaceControls({ state }: { state: WorkspaceState }) {
       {error && (
         <p role="alert" className="w-full text-sm text-destructive">
           {error}
+        </p>
+      )}
+      {state.active?.closesAt && (
+        <p className="flex w-full flex-wrap items-center gap-x-2 rounded-xl bg-accent px-3 py-2 text-sm text-accent-foreground">
+          <strong>
+            {state.active.name} closes on{" "}
+            <LocalDate at={state.active.closesAt} />.
+          </strong>
+          <span>
+            Download any reports you need before then. Your own quizzes will
+            move to your classroom.
+          </span>
+        </p>
+      )}
+      {state.paused.length > 0 && (
+        <p className="w-full text-sm">
+          Your access to{" "}
+          <strong>{state.paused.map(({ name }) => name).join(", ")}</strong> is
+          paused. Ask an Admin there to let you back in.
         </p>
       )}
       {state.suggested && (
@@ -283,537 +298,6 @@ export function WorkspaceControls({ state }: { state: WorkspaceState }) {
           </div>
         </DialogContent>
       </Dialog>
-      {managing && state.active && (
-        <WorkspaceManager
-          key={state.active.id}
-          name={state.active.name}
-          onClose={() => setManaging(false)}
-        />
-      )}
-    </div>
-  );
-}
-
-function WorkspaceManager({
-  name,
-  onClose,
-}: {
-  name: string;
-  onClose: () => void;
-}) {
-  const router = useRouter();
-  const [data, setData] = useState<Management | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [role, setRole] = useState<"admin" | "teacher">("teacher");
-  const [sendEmail, setSendEmail] = useState(false);
-  const [link, setLink] = useState("");
-  const [linkInvitationId, setLinkInvitationId] = useState("");
-  const [delivery, setDelivery] = useState("");
-  const [copied, setCopied] = useState(false);
-  const [results, setResults] = useState<InviteResult[]>([]);
-  const [progress, setProgress] = useState("");
-  const [removing, setRemoving] = useState<string | null>(null);
-  useEffect(() => {
-    let canceled = false;
-    getWorkspaceManagement()
-      .then((result) => {
-        if (canceled) return;
-        setData(result);
-        setSendEmail(result.emailEnabled);
-      })
-      .catch((cause) => {
-        if (!canceled)
-          setError(
-            cause instanceof Error
-              ? cause.message
-              : "Workspace details could not be loaded.",
-          );
-      });
-    return () => {
-      canceled = true;
-    };
-  }, []);
-  async function act(action: () => Promise<unknown>, close = false) {
-    setBusy(true);
-    setError("");
-    try {
-      await action();
-      if (close) onClose();
-      else setData(await getWorkspaceManagement());
-      await router.invalidate();
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : "That change did not complete. Please refresh and try again.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function invite(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const { emails, invalid } = invitedEmails(
-      String(new FormData(form).get("email") ?? ""),
-    );
-    setLink("");
-    setResults([]);
-    if (!emails.length || invalid.length) {
-      setError(
-        invalid.length
-          ? `Check ${invalid.slice(0, 3).join(", ")}. Nothing was sent.`
-          : "Enter at least one email address.",
-      );
-      return;
-    }
-    if (emails.length > 1) {
-      await inviteMany(emails, form);
-      return;
-    }
-    const [email] = emails;
-    await act(async () => {
-      const result = await inviteWorkspaceTeacher({
-        data: { email, role, emailDelivery: sendEmail },
-      });
-      setLink(result.url);
-      setLinkInvitationId(result.id);
-      setCopied(false);
-      setDelivery(
-        result.sent
-          ? "Invitation email sent."
-          : result.emailRequested
-            ? "Email could not be sent. Share this private link instead."
-            : "Your private invitation link is ready.",
-      );
-    });
-  }
-  /** One at a time, so one refused address never stops the others. */
-  async function inviteMany(emails: string[], form: HTMLFormElement) {
-    if (data?.invitesLeft != null && emails.length > data.invitesLeft) {
-      setError(
-        `You can send ${data.invitesLeft} more today. You entered ${emails.length}.`,
-      );
-      return;
-    }
-    await act(async () => {
-      const done: InviteResult[] = [];
-      for (const email of emails) {
-        setProgress(`Inviting ${done.length + 1} of ${emails.length}…`);
-        try {
-          const result = await inviteWorkspaceTeacher({
-            data: { email, role, emailDelivery: sendEmail },
-          });
-          done.push({
-            email,
-            url: result.url,
-            note: result.sent
-              ? "Email sent"
-              : result.emailRequested
-                ? "Email failed, share the link"
-                : "Link ready",
-          });
-        } catch (cause) {
-          done.push({
-            email,
-            note: cause instanceof Error ? cause.message : "Not invited",
-          });
-        }
-        setResults([...done]);
-      }
-      setProgress("");
-      form.reset();
-    });
-    setProgress("");
-  }
-  return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-    >
-      <DialogContent className="sm:max-w-3xl">
-        <DialogHeader>
-          <DialogTitle>{name}</DialogTitle>
-          <DialogDescription>
-            Good company makes great classrooms. Manage your team and its access
-            here.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="dialog-scroll space-y-5">
-          <p className="rounded-xl bg-secondary/60 p-3 text-sm">
-            <ShieldCheck className="mr-2 inline" size={17} /> Admins and Owners
-            can view every report in this workspace. Quiz drafts stay private
-            until their author shares them.
-          </p>
-          {error && (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-          )}
-          {!data ? (
-            <p role="status">Loading your team…</p>
-          ) : (
-            <Tabs defaultValue="members">
-              <TabsList>
-                <TabsTrigger value="members">Members</TabsTrigger>
-                <TabsTrigger value="invitations">Invitations</TabsTrigger>
-                {data.joining && (
-                  <TabsTrigger value="joining">
-                    Joining
-                    {data.joining.requests.length > 0 &&
-                      ` (${data.joining.requests.length})`}
-                  </TabsTrigger>
-                )}
-                <TabsTrigger value="activity">Activity</TabsTrigger>
-              </TabsList>
-              <TabsContent value="members" className="space-y-3">
-                {data.members.map((person) => (
-                  <div
-                    key={person.id}
-                    className="flex min-w-0 flex-wrap items-center gap-3 rounded-xl border p-3"
-                  >
-                    <PersonAvatar
-                      seed={person.userId}
-                      photo={person.photo}
-                      size={40}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="font-bold break-words">
-                        {person.name}
-                        {person.userId === data.actorId ? " (you)" : ""}
-                      </p>
-                      <p className="break-all text-sm text-muted-foreground">
-                        {person.email}
-                      </p>
-                    </div>
-                    <Select
-                      value={person.role}
-                      disabled={
-                        busy ||
-                        (person.role === "owner" && data.role !== "owner")
-                      }
-                      onValueChange={(next) =>
-                        void act(
-                          () =>
-                            changeWorkspaceMember({
-                              data: {
-                                memberId: person.id,
-                                role: next as "owner" | "admin" | "teacher",
-                                remove: false,
-                              },
-                            }),
-                          person.userId === data.actorId,
-                        )
-                      }
-                    >
-                      <SelectTrigger
-                        className="w-32"
-                        aria-label={`Role for ${person.email}`}
-                      >
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="teacher">Teacher</SelectItem>
-                        <SelectItem value="admin">Admin</SelectItem>
-                        <SelectItem
-                          value="owner"
-                          disabled={data.role !== "owner"}
-                        >
-                          Owner
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={
-                        busy ||
-                        (person.role === "owner" && data.role !== "owner")
-                      }
-                      onClick={() => setRemoving(person.id)}
-                    >
-                      Remove
-                    </Button>
-                    {removing === person.id && (
-                      <div className="w-full space-y-2 rounded-lg bg-secondary p-3 text-sm">
-                        <p>
-                          Remove {person.name}’s access? Their existing drafts
-                          and reports are preserved. Hosting access ends when
-                          membership is removed.
-                        </p>
-                        <div className="flex gap-2">
-                          <Button
-                            size="sm"
-                            variant="destructive"
-                            disabled={busy}
-                            onClick={() =>
-                              void act(async () => {
-                                await changeWorkspaceMember({
-                                  data: { memberId: person.id, remove: true },
-                                });
-                                setRemoving(null);
-                              }, person.userId === data.actorId)
-                            }
-                          >
-                            Remove access
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setRemoving(null)}
-                          >
-                            Keep member
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </TabsContent>
-              <TabsContent value="invitations" className="space-y-5">
-                <form
-                  onSubmit={invite}
-                  className="space-y-3 rounded-xl border p-4"
-                >
-                  <Label htmlFor="invited-email">Teacher email</Label>
-                  <Textarea
-                    id="invited-email"
-                    name="email"
-                    required
-                    rows={2}
-                    maxLength={10_000}
-                    aria-describedby="invited-email-help"
-                    placeholder="colleague@school.example"
-                    disabled={busy}
-                  />
-                  <p
-                    id="invited-email-help"
-                    className="text-sm text-muted-foreground"
-                  >
-                    Inviting several people? Paste their addresses, separated by
-                    commas or new lines.
-                    {data.invitesLeft != null &&
-                      ` You can send ${data.invitesLeft} more today.`}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-3">
-                    <Label htmlFor="invitation-role">Role</Label>
-                    <Select
-                      value={role}
-                      onValueChange={(value) =>
-                        setRole(value as "admin" | "teacher")
-                      }
-                      disabled={busy}
-                    >
-                      <SelectTrigger id="invitation-role" className="w-36">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="teacher">Teacher</SelectItem>
-                        <SelectItem value="admin">Admin</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <Switch
-                      id="send-invite-email"
-                      checked={sendEmail}
-                      onCheckedChange={setSendEmail}
-                      disabled={!data.emailEnabled || busy}
-                    />
-                    <Label htmlFor="send-invite-email">
-                      Email the invitation
-                    </Label>
-                  </div>
-                  {!data.emailEnabled && (
-                    <p className="text-sm text-muted-foreground">
-                      Email is not configured. You can share a private
-                      invitation link directly.
-                    </p>
-                  )}
-                  <Button type="submit" disabled={busy}>
-                    {busy ? progress || "Creating…" : "Create invitation"}
-                  </Button>
-                </form>
-                {results.length > 0 && (
-                  <InviteResults results={results} onError={setError} />
-                )}
-                {link && (
-                  <div className="space-y-2 rounded-xl bg-secondary p-4">
-                    <p role="status" className="font-bold">
-                      {delivery}
-                    </p>
-                    <Label htmlFor="invitation-link">
-                      Private invitation link
-                    </Label>
-                    <Input id="invitation-link" value={link} readOnly />
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={async () => {
-                        try {
-                          await navigator.clipboard.writeText(link);
-                          setCopied(true);
-                        } catch {
-                          setError(
-                            "Select and copy the invitation link above.",
-                          );
-                        }
-                      }}
-                    >
-                      {copied ? <Check size={15} /> : <Copy size={15} />}
-                      {copied ? "Copied" : "Copy invitation"}
-                    </Button>
-                    <p className="text-sm">
-                      Share only with the invited teacher. It expires after 48
-                      hours and can be used once. Copy it before closing this
-                      dialog.
-                    </p>
-                  </div>
-                )}
-                {data.invitations.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    No pending invitations. Your next teammate is a link away.
-                  </p>
-                ) : (
-                  data.invitations.map((invite) => (
-                    <div
-                      key={invite.id}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3"
-                    >
-                      <div className="min-w-0">
-                        <p className="break-all font-semibold">
-                          {invite.email}
-                        </p>
-                        <p className="text-sm text-muted-foreground">
-                          {roleLabel(invite.role)} ·{" "}
-                          {new Date(invite.expiresAt).getTime() <= Date.now()
-                            ? "Expired"
-                            : "Pending"}
-                        </p>
-                      </div>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() =>
-                          void act(async () => {
-                            await cancelWorkspaceInvitation({
-                              data: invite.id,
-                            });
-                            if (linkInvitationId === invite.id) setLink("");
-                          })
-                        }
-                      >
-                        Revoke invitation
-                      </Button>
-                    </div>
-                  ))
-                )}
-              </TabsContent>
-              {data.joining && (
-                <TabsContent value="joining" className="space-y-5">
-                  <JoiningSettings
-                    joining={data.joining}
-                    busy={busy}
-                    act={act}
-                    onError={setError}
-                  />
-                </TabsContent>
-              )}
-              <TabsContent value="activity" className="space-y-2">
-                <p className="text-sm text-muted-foreground">
-                  Recent workspace changes. Invitation secrets and learner
-                  answers are never included here.
-                </p>
-                {data.audit.map((event) => (
-                  <div className="rounded-xl border p-3 text-sm" key={event.id}>
-                    <strong>{event.actor ?? "Deleted account"}</strong>
-                    <span>
-                      {" "}
-                      · {event.action.replaceAll(".", " ").replaceAll("-", " ")}
-                    </span>
-                    <p className="text-xs text-muted-foreground">
-                      {new Date(event.createdAt).toLocaleString()}
-                    </p>
-                  </div>
-                ))}
-              </TabsContent>
-            </Tabs>
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function InviteResults({
-  results,
-  onError,
-}: {
-  results: InviteResult[];
-  onError: (message: string) => void;
-}) {
-  const [copied, setCopied] = useState("");
-  const links = results.filter((result) => result.url);
-  async function copy(key: string, text: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(key);
-    } catch {
-      onError("Your browser blocked copying. Invite people one at a time.");
-    }
-  }
-  return (
-    <div className="space-y-3 rounded-xl bg-secondary p-4">
-      <p role="status" className="font-bold">
-        {links.length} of {results.length} invitations created
-      </p>
-      <ul className="space-y-2 text-sm">
-        {results.map((result) => (
-          <li
-            key={result.email}
-            className="flex flex-wrap items-center justify-between gap-2"
-          >
-            <span className="min-w-0">
-              <strong className="break-all">{result.email}</strong>
-              <span className="block">{result.note}</span>
-            </span>
-            {result.url && (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                aria-label={`Copy the link for ${result.email}`}
-                onClick={() => void copy(result.email, result.url!)}
-              >
-                {copied === result.email ? "Copied" : "Copy link"}
-              </Button>
-            )}
-          </li>
-        ))}
-      </ul>
-      {links.length > 1 && (
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={() =>
-            void copy(
-              "all",
-              links.map((item) => `${item.email}\t${item.url}`).join("\n"),
-            )
-          }
-        >
-          {copied === "all" ? "Copied" : "Copy every link"}
-        </Button>
-      )}
-      <p className="text-sm">
-        Each link works once, for that address only, and expires after 48 hours.
-        Copy them before closing this dialog.
-      </p>
     </div>
   );
 }

@@ -57,6 +57,27 @@ async function createTeacher(page: Page, name: string, email: string) {
   expect(response.ok(), await response.text()).toBe(true);
   await confirm(page, email);
 }
+const fits = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+function fixtureSql(sql: string) {
+  execFileSync(
+    "bunx",
+    [
+      "wrangler",
+      "d1",
+      "execute",
+      "DB",
+      "--local",
+      "--config",
+      "e2e/worker/hosted.jsonc",
+      "--persist-to",
+      ".wrangler/e2e-hosted-state",
+      "--command",
+      sql,
+    ],
+    { stdio: "pipe" },
+  );
+}
 const library = (page: Page) =>
   page.getByRole("heading", { name: /Your quiz collection/ });
 
@@ -147,7 +168,7 @@ test("a signed-in teacher can accept a workspace invitation", async ({
     await signIn(owner.page, "owner@example.test");
     await expect(library(owner.page)).toBeVisible({ timeout: 15_000 });
     await owner.page
-      .getByRole("button", { name: "Manage workspace", exact: true })
+      .getByRole("link", { name: "Manage workspace", exact: true })
       .click();
     await owner.page
       .getByRole("tab", { name: "Invitations", exact: true })
@@ -181,10 +202,7 @@ test("a signed-in teacher can accept a workspace invitation", async ({
       .getByRole("button", { name: "Accept invitation", exact: true })
       .click();
     await expect(library(guest.page)).toBeVisible({ timeout: 15_000 });
-    await owner.page.reload();
-    await owner.page
-      .getByRole("button", { name: "Manage workspace", exact: true })
-      .click();
+    await open(owner.page, "/workspace");
     await expect(
       owner.page.getByText("guest@example.test").first(),
     ).toBeVisible();
@@ -204,7 +222,7 @@ test("a teacher sets up a school, and a colleague joins with its link", async ({
     page.getByRole("combobox", { name: "Active workspace", exact: true });
   const manage = async (page: Page, tab: string | RegExp) => {
     await page
-      .getByRole("button", { name: "Manage workspace", exact: true })
+      .getByRole("link", { name: "Manage workspace", exact: true })
       .click();
     await page.getByRole("tab", { name: tab }).click();
   };
@@ -253,11 +271,11 @@ test("a teacher sets up a school, and a colleague joins with its link", async ({
     const link = await owner.page
       .getByLabel("Your join link", { exact: true })
       .inputValue();
-    // A long tab scrolls; it never squeezes the notice under the tabs.
+    // The notice stays clear of the tabs, and nothing runs off a phone.
     const sizes = owner.page.viewportSize()!;
     for (const size of [sizes, { width: 390, height: 640 }]) {
       await owner.page.setViewportSize(size);
-      const settings = owner.page.getByRole("dialog");
+      const settings = owner.page.getByRole("main");
       const notice = await settings
         .getByText("can view every report in this workspace")
         .evaluate((node) => ({
@@ -267,6 +285,7 @@ test("a teacher sets up a school, and a colleague joins with its link", async ({
       const tabs = (await settings.getByRole("tablist").boundingBox())!;
       expect(notice.clipped).toBe(false);
       expect(tabs.y).toBeGreaterThanOrEqual(notice.bottom);
+      expect(await fits(owner.page)).toBe(true);
       await owner.page.screenshot({
         path: `test-results/joining-${size.width}.png`,
       });
@@ -308,7 +327,8 @@ test("a teacher sets up a school, and a colleague joins with its link", async ({
     await owner.page.reload();
     await owner.page.waitForLoadState("networkidle");
     await expect(owner.page.getByText("1 waiting to join")).toBeVisible();
-    await manage(owner.page, "Joining (1)");
+    await open(owner.page, "/");
+    await owner.page.getByRole("link", { name: "1 waiting to join" }).click();
     await owner.page
       .getByRole("button", { name: "Approve Kofi", exact: true })
       .click();
@@ -333,7 +353,7 @@ test("a teacher sets up a school, and a colleague joins with its link", async ({
     await guest.page.getByRole("option", { name: "Hillside School" }).click();
     await expect(workspace(guest.page)).toHaveText("Hillside School");
     await expect(
-      guest.page.getByRole("button", { name: "Manage workspace" }),
+      guest.page.getByRole("link", { name: "Manage workspace" }),
     ).toHaveCount(0);
     await guest.context.clearCookies();
     await signIn(guest.page, "kofi@example.test");
@@ -729,4 +749,195 @@ test("the homepage is complete and still with reduced motion", async ({
     ),
   ).toBe(0);
   await context.close();
+});
+
+test("an owner runs a school from its first logo to closing it", async ({
+  browser,
+}) => {
+  test.setTimeout(150_000);
+  const owner = await visitor(browser);
+  const guest = await visitor(browser, 390);
+  const workspace = (page: Page) =>
+    page.getByRole("combobox", { name: "Active workspace", exact: true });
+  const tab = (name: string) =>
+    owner.page.getByRole("tab", { name, exact: true }).click();
+  const press = (page: Page, name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  try {
+    await createTeacher(owner.page, "Principal", "principal@example.test");
+    await signIn(owner.page, "principal@example.test");
+    await expect(library(owner.page)).toBeVisible({ timeout: 15_000 });
+    await open(owner.page, "/new-organization");
+    await owner.page
+      .getByLabel("School name", { exact: true })
+      .fill("Lakeside");
+    await press(owner.page, "Create school");
+    await expect(workspace(owner.page)).toHaveText("Lakeside", {
+      timeout: 15_000,
+    });
+    await open(owner.page, "/workspace?tab=joining");
+    await owner.page.getByLabel("An Admin approves each person first").click();
+    await expect(
+      owner.page.getByText("joins at once as a Teacher"),
+    ).toBeVisible();
+    await press(owner.page, "Create join link");
+    const link = await owner.page
+      .getByLabel("Your join link", { exact: true })
+      .inputValue();
+
+    await createTeacher(guest.page, "Esi", "esi@example.test");
+    await signIn(guest.page, "esi@example.test");
+    await expect(library(guest.page)).toBeVisible({ timeout: 15_000 });
+    await open(guest.page, link);
+    await press(guest.page, "Join now");
+    await expect(workspace(guest.page)).toHaveText("Lakeside", {
+      timeout: 15_000,
+    });
+
+    // Name and logo.
+    await open(owner.page, "/workspace?tab=settings");
+    await owner.page
+      .getByLabel("Name", { exact: true })
+      .fill("see evil.example");
+    await press(owner.page, "Save name");
+    await expect(owner.page.getByRole("alert")).toContainText("name only");
+    await owner.page.getByLabel("Name", { exact: true }).fill("Lakeside High");
+    await press(owner.page, "Save name");
+    await expect(
+      owner.page.getByRole("heading", { level: 1, name: "Lakeside High" }),
+    ).toBeVisible();
+    await owner.page
+      .getByLabel("Choose a logo", { exact: true })
+      .setInputFiles("public/og/teacher-v2.png");
+    await expect(
+      owner.page.getByRole("button", { name: "Change logo", exact: true }),
+    ).toBeVisible();
+    await owner.page.screenshot({
+      path: "test-results/workspace-settings.png",
+      fullPage: true,
+    });
+    await owner.page.setViewportSize({ width: 390, height: 844 });
+    expect(await fits(owner.page)).toBe(true);
+    await owner.page.screenshot({
+      path: "test-results/workspace-settings-390.png",
+      fullPage: true,
+    });
+    await owner.page.setViewportSize({ width: 1280, height: 900 });
+
+    // A pause sends Esi back to their own classroom and says why.
+    await tab("Members");
+    await press(owner.page, "Pause Esi");
+    await press(owner.page, "Pause access");
+    await expect(
+      owner.page.getByRole("button", { name: "Let back in Esi", exact: true }),
+    ).toBeVisible();
+    await open(guest.page, "/");
+    await expect(library(guest.page)).toBeVisible();
+    await expect(guest.page.getByText("is paused. Ask an Admin")).toBeVisible();
+    await expect(workspace(guest.page)).not.toHaveText("Lakeside High");
+    await press(owner.page, "Let back in Esi");
+    await expect(
+      owner.page.getByRole("button", { name: "Pause Esi", exact: true }),
+    ).toBeVisible();
+
+    // Esi leaves, then comes back with the same link.
+    await guest.page.reload();
+    await guest.page.waitForLoadState("networkidle");
+    await expect(workspace(guest.page)).toHaveText("Lakeside High");
+    await guest.page
+      .getByRole("link", { name: "Workspace details", exact: true })
+      .click();
+    await expect(
+      guest.page.getByRole("heading", { name: "Leave Lakeside High" }),
+    ).toBeVisible();
+    await expect(guest.page.getByRole("tablist")).toHaveCount(0);
+    expect(await fits(guest.page)).toBe(true);
+    await guest.page.screenshot({
+      path: "test-results/workspace-teacher-390.png",
+      fullPage: true,
+    });
+    await press(guest.page, "Leave…");
+    await press(guest.page, "Leave now");
+    await expect(library(guest.page)).toBeVisible();
+    await expect(workspace(guest.page)).not.toHaveText("Lakeside High");
+    await open(guest.page, link);
+    await press(guest.page, "Join now");
+    await expect(workspace(guest.page)).toHaveText("Lakeside High", {
+      timeout: 15_000,
+    });
+
+    // The remove question offers who takes over, and can be cancelled.
+    await owner.page.reload();
+    await owner.page.waitForLoadState("networkidle");
+    await press(owner.page, "Remove Esi");
+    await expect(
+      owner.page.getByLabel("Who takes over their shared quizzes", {
+        exact: false,
+      }),
+    ).toHaveText("Principal (you)");
+    await owner.page.screenshot({
+      path: "test-results/workspace-members.png",
+      fullPage: true,
+    });
+    await press(owner.page, "Cancel");
+    await tab("Activity");
+    await expect(
+      owner.page.getByText("Principal · paused someone’s access: Esi"),
+    ).toBeVisible();
+    await expect(owner.page.getByText("Esi · left")).toBeVisible();
+    await owner.page.screenshot({
+      path: "test-results/workspace-activity.png",
+      fullPage: true,
+    });
+
+    // Closing: announced to everyone, stopped, then started again.
+    await tab("Settings");
+    const close = async () => {
+      await press(owner.page, "Close this school…");
+      await owner.page
+        .getByLabel("Type Lakeside High to confirm")
+        .fill("Lakeside High");
+      await press(owner.page, "Close in 14 days");
+    };
+    await close();
+    const notice = /Lakeside High closes on/;
+    await expect(owner.page.getByText(notice)).toBeVisible();
+    await guest.page.reload();
+    await expect(guest.page.getByText(notice)).toBeVisible();
+    expect(await fits(guest.page)).toBe(true);
+    await guest.page.screenshot({ path: "test-results/closing-390.png" });
+    await press(owner.page, "Keep it open");
+    await expect(owner.page.getByText(notice)).toHaveCount(0);
+    await close();
+    await expect(owner.page.getByText(notice)).toBeVisible();
+
+    // Ownership moves to Esi, and the settings only an owner has go away.
+    await owner.page.getByLabel("New owner", { exact: true }).click();
+    await owner.page.getByRole("option", { name: "Esi" }).click();
+    await press(owner.page, "Continue");
+    await press(owner.page, "Transfer ownership");
+    await expect(
+      owner.page.getByRole("heading", { name: "Name and logo" }),
+    ).toHaveCount(0);
+
+    // The hourly job deletes it once the two weeks are over.
+    const runJob = async () => {
+      const ran = await owner.page.request.get("/cdn-cgi/handler/scheduled");
+      expect(ran.ok()).toBe(true);
+    };
+    await runJob();
+    await guest.page.reload();
+    await expect(workspace(guest.page)).toHaveText("Lakeside High");
+    fixtureSql("UPDATE workspace_closing SET closes_at = 1;");
+    await runJob();
+    for (const { page } of [owner, guest]) {
+      await open(page, "/");
+      await expect(library(page)).toBeVisible();
+      await expect(workspace(page)).not.toHaveText("Lakeside High");
+      await expect(page.getByText(notice)).toHaveCount(0);
+    }
+  } finally {
+    await owner.context.close();
+    await guest.context.close();
+  }
 });

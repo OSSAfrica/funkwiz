@@ -21,6 +21,10 @@
     "QUIZ_AI_GATEWAY_ID": "",
   },
   "upload_source_maps": true,
+  // Hourly: deletes hosted schools whose owner closed them two weeks earlier.
+  "triggers": {
+    "crons": ["17 * * * *"],
+  },
   // Optional Cloudflare Email: see docs/AUTH.md before adding a send_email binding.
   "d1_databases": [
     {
