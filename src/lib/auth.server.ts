@@ -14,6 +14,9 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { drizzle } from "drizzle-orm/d1";
 import { and, eq, like } from "drizzle-orm";
+import { lastWorkspace } from "./organizations.server";
+import { MEMBERS_PER_ORGANIZATION } from "./organization-policy";
+import { returnAfterSignUp } from "./return-to";
 import { teacherRecovery } from "./recovery.server";
 import { setupCodeMatches } from "./setup-code.server";
 import { AI_APP_DISABLED_PATHS, aiAppPlugins } from "./ai-apps/sign-in.server";
@@ -122,6 +125,7 @@ export function createAuth(useStartCookies = true) {
   const workspaces = organization({
     roles: { owner: ownerAc, admin: adminAc, teacher: memberAc },
     creatorRole: "owner",
+    membershipLimit: MEMBERS_PER_ORGANIZATION,
     disableOrganizationDeletion: true,
     invitationExpiresIn: 48 * 60 * 60,
     allowUserToCreateOrganization: async (user) =>
@@ -209,6 +213,11 @@ export function createAuth(useStartCookies = true) {
                 new URL(url).searchParams.get("callbackURL"),
               );
               if (invite) link.searchParams.set("invite", invite);
+              const next = returnAfterSignUp(
+                new URL(url).searchParams.get("callbackURL"),
+                origin,
+              );
+              if (next) link.searchParams.set("next", next);
               await sendSignUpEmail(env, user.email, {
                 kind: "verify-email",
                 verifyUrl: link.href,
@@ -489,7 +498,9 @@ export function createAuth(useStartCookies = true) {
               return {
                 data: {
                   ...session,
-                  activeOrganizationId: tenant.organizationId,
+                  activeOrganizationId:
+                    (await lastWorkspace(env.DB, session.userId)) ??
+                    tenant.organizationId,
                 },
               };
             }

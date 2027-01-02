@@ -4,18 +4,21 @@ import {
   setResponseHeader,
 } from "@tanstack/react-start/server";
 import { env } from "cloudflare:workers";
-import { and, desc, eq, isNull, or, gt } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, or, gt } from "drizzle-orm";
 import { z } from "zod";
 import { randomBytes } from "node:crypto";
 import {
   invitation,
   member,
   organization,
+  organizationProfile,
   quiz,
   liveSession,
   user,
   workspaceAudit,
+  workspaceDomain,
   workspaceInviteProof,
+  workspaceJoinLink,
 } from "@/db/schema";
 import { createAuth, database, requireTeacher } from "./auth.server";
 import { hostedMode, isTeacher, workspaceMode } from "./auth-policy";
@@ -23,6 +26,22 @@ import { ownPhoto } from "./avatar";
 import { canManageMembers, isWorkspaceRole } from "./workspace-policy";
 import { invitationHash } from "./school-access.server";
 import { recordWorkspaceAction, requireWorkspace } from "./workspace.server";
+import {
+  INVITATIONS_PER_DAY,
+  ORGANIZATIONS_PER_PERSON,
+} from "./organization-policy";
+import {
+  countJoinRequests,
+  domainOf,
+  invitationsLeft,
+  joinRequests,
+  keepOut,
+  organizationByEmail,
+  organizationsCreated,
+  rememberWorkspace,
+  settleJoinRequest,
+  standing,
+} from "./organizations.server";
 import { sendWorkspaceInvitation } from "./auth-email.server";
 import { emailConfigured } from "./email-provider";
 import { selectedEmailProvider } from "./email-settings.server";
@@ -44,6 +63,9 @@ export const getWorkspaceState = createServerFn({ method: "GET" }).handler(
     if (!workspaceMode(env))
       return {
         school: false,
+        hosted: false,
+        suggested: null,
+        joinRequests: 0,
         memberships: [],
         active: null,
         canCreate: false,
@@ -57,9 +79,23 @@ export const getWorkspaceState = createServerFn({ method: "GET" }).handler(
         id: organization.id,
         name: organization.name,
         role: member.role,
+        kind: organizationProfile.kind,
+        domain: workspaceDomain.domain,
       })
       .from(member)
       .innerJoin(organization, eq(member.organizationId, organization.id))
+      .leftJoin(
+        organizationProfile,
+        eq(organizationProfile.organizationId, organization.id),
+      )
+      // Only a proven domain counts, so an unproven one is never shown.
+      .leftJoin(
+        workspaceDomain,
+        and(
+          eq(workspaceDomain.organizationId, organization.id),
+          isNotNull(workspaceDomain.verifiedAt),
+        ),
+      )
       .where(eq(member.userId, teacher.id));
     const session = await createAuth().api.getSession({
       headers: getRequestHeaders(),
@@ -89,14 +125,32 @@ export const getWorkspaceState = createServerFn({ method: "GET" }).handler(
           ),
         ),
     ]);
+    const hosted = hostedMode(env);
+    const match = hosted
+      ? await organizationByEmail(env.DB, teacher.email)
+      : null;
+    const matchStanding = match
+      ? await standing(env.DB, match.id, teacher.id)
+      : "member";
     return {
       school: true,
+      hosted,
+      // Their school is already here, going by their confirmed email address.
+      suggested:
+        match && (matchStanding === "none" || matchStanding === "pending")
+          ? { id: match.id, name: match.name, standing: matchStanding }
+          : null,
+      joinRequests:
+        hosted && active && canManageMembers(active.role)
+          ? await countJoinRequests(env.DB, active.id)
+          : 0,
       memberships,
       active,
-      canCreate:
-        !hostedMode(env) &&
-        (isTeacher(teacher.email, env) ||
-          memberships.some((item) => item.role === "owner")),
+      canCreate: hosted
+        ? (await organizationsCreated(env.DB, teacher.id)) <
+          ORGANIZATIONS_PER_PERSON
+        : isTeacher(teacher.email, env) ||
+          memberships.some((item) => item.role === "owner"),
       legacyQuizzes: legacyQuizzes.length,
       legacyReports: legacyReports.length,
       activeLegacyGames: legacyReports
@@ -114,12 +168,39 @@ export type WorkspaceState = Awaited<ReturnType<typeof getWorkspaceState>>;
 export const selectWorkspace = createServerFn({ method: "POST" })
   .validator((value: unknown) => z.string().min(1).max(100).parse(value))
   .handler(async ({ data }) => {
-    await workspaceTeacher();
+    const teacher = await workspaceTeacher();
     await createAuth().api.setActiveOrganization({
       headers: getRequestHeaders(),
       body: { organizationId: data },
     });
+    await rememberWorkspace(env.DB, teacher.id, data);
     return { success: true };
+  });
+/** Links from AI apps open wherever the quiz was saved. */
+export const openWorkspaceOfQuiz = createServerFn({ method: "POST" })
+  .validator((value: unknown) => z.uuid().parse(value))
+  .handler(async ({ data }) => {
+    const teacher = await requireTeacher(getRequestHeaders());
+    if (!workspaceMode(env)) return { opened: false };
+    const row = await database()
+      .select({ id: member.organizationId })
+      .from(quiz)
+      .innerJoin(
+        member,
+        and(
+          eq(member.organizationId, quiz.workspaceId),
+          eq(member.userId, teacher.id),
+        ),
+      )
+      .where(and(eq(quiz.id, data), eq(quiz.ownerId, teacher.id)))
+      .get();
+    if (!row) return { opened: false };
+    await createAuth().api.setActiveOrganization({
+      headers: getRequestHeaders(),
+      body: { organizationId: row.id },
+    });
+    await rememberWorkspace(env.DB, teacher.id, row.id);
+    return { opened: true };
   });
 export const createWorkspace = createServerFn({ method: "POST" })
   .validator((value: unknown) =>
@@ -151,7 +232,16 @@ export const getWorkspaceManagement = createServerFn({ method: "GET" }).handler(
   async () => {
     const scope = await manager();
     const db = database();
-    const [members, invitations, audit] = await Promise.all([
+    const [
+      members,
+      invitations,
+      audit,
+      profile,
+      joinLink,
+      domain,
+      requests,
+      invitesLeft,
+    ] = await Promise.all([
       db
         .select({
           id: member.id,
@@ -191,6 +281,29 @@ export const getWorkspaceManagement = createServerFn({ method: "GET" }).handler(
         .where(eq(workspaceAudit.workspaceId, scope.workspaceId))
         .orderBy(desc(workspaceAudit.createdAt))
         .limit(30),
+      db
+        .select({
+          kind: organizationProfile.kind,
+          approveJoins: organizationProfile.approveJoins,
+        })
+        .from(organizationProfile)
+        .where(eq(organizationProfile.organizationId, scope.workspaceId))
+        .get(),
+      db
+        .select({ expiresAt: workspaceJoinLink.expiresAt })
+        .from(workspaceJoinLink)
+        .where(
+          and(
+            eq(workspaceJoinLink.organizationId, scope.workspaceId),
+            gt(workspaceJoinLink.expiresAt, new Date()),
+          ),
+        )
+        .get(),
+      domainOf(env.DB, scope.workspaceId),
+      joinRequests(env.DB, scope.workspaceId),
+      hostedMode(env)
+        ? invitationsLeft(env.DB, scope.workspaceId, scope.user.id)
+        : null,
     ]);
     return {
       members: members.map(({ image, ...person }) => ({
@@ -198,6 +311,17 @@ export const getWorkspaceManagement = createServerFn({ method: "GET" }).handler(
         photo: ownPhoto(image),
       })),
       invitations,
+      invitesLeft,
+      // Joining without an invitation is for schools on the hosted service.
+      joining:
+        profile && hostedMode(env)
+          ? {
+              ...profile,
+              link: joinLink ?? null,
+              domain: domain ?? null,
+              requests,
+            }
+          : null,
       audit,
       emailEnabled: emailConfigured(env, await selectedEmailProvider(env)),
       actorId: scope.user.id,
@@ -226,6 +350,13 @@ export const inviteWorkspaceTeacher = createServerFn({ method: "POST" })
         "Configure an email sender before sending invitations, or use a private invitation link.",
       );
     const email = data.email.trim().toLowerCase();
+    if (
+      hostedMode(env) &&
+      !(await invitationsLeft(env.DB, scope.workspaceId, scope.user.id))
+    )
+      throw new Error(
+        `You can send ${INVITATIONS_PER_DAY} invitations a day. Try again tomorrow.`,
+      );
     const invite = await createAuth().api.createInvitation({
       headers: getRequestHeaders(),
       body: { email, role: data.role, organizationId: scope.workspaceId },
@@ -341,6 +472,8 @@ export const changeWorkspaceMember = createServerFn({ method: "POST" })
         "This change is not permitted. Keep at least one owner and refresh your membership list.",
       );
     if (data.remove && target) {
+      // Otherwise a join link they still have would let them straight back in.
+      await keepOut(env.DB, scope.workspaceId, target.userId);
       const games = await database()
         .select({ code: liveSession.code })
         .from(liveSession)
@@ -481,6 +614,8 @@ export const acceptWorkspaceInvitation = createServerFn({ method: "POST" })
       headers: getRequestHeaders(),
       body: { organizationId: proof.workspaceId },
     });
+    await settleJoinRequest(env.DB, proof.workspaceId, teacher.id);
+    await rememberWorkspace(env.DB, teacher.id, proof.workspaceId);
     await recordWorkspaceAction(
       proof.workspaceId,
       teacher.id,

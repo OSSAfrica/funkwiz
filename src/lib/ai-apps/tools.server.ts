@@ -135,7 +135,7 @@ export function aiAppServer({
     {
       title: "Create a quiz",
       description:
-        "Save a new quiz with its questions as a private draft in this teacher’s Funkwiz library. Answers with a link to open it.",
+        "Save a new quiz with its questions as a private draft in this teacher’s Funkwiz library. Answers with a link to open it and, where there are several, the workspace it is in. Tell the teacher which. They can change where new quizzes go in Funkwiz’s Account settings.",
       inputSchema: z.object({
         title: z.string().trim().min(1).max(120),
         description: z.string().trim().max(500).optional(),

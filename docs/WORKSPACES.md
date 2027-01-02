@@ -9,7 +9,8 @@ Students still join games by code or QR without choosing a workspace or creating
 
 The hosted SaaS uses the same workspace boundaries. Teachers self-register with
 Google, GitHub or a confirmed email and password, then receive a Free tenant with
-a private owner workspace. Hosted users can invite team members; billing and paid
+a private owner workspace. They can also [add a school or
+organization](#schools-and-organizations-on-the-hosted-service). Billing and paid
 plan enforcement are not available yet. Self-hosted Personal and School modes
 keep their current setup and invitation rules.
 
@@ -94,11 +95,43 @@ Role changes are checked on the server, and the last Owner cannot be removed or
 demoted even by concurrent requests. To transfer ownership, promote another member
 to Owner first, then change the previous Owner's role if appropriate.
 
+## Schools and organizations on the hosted service
+
+Any teacher can choose **Add a school or organization** and start at once as its
+Owner. Their personal classroom stays separate. Signing in returns to whichever
+workspace they used last.
+
+| Limit                            | Amount                                      |
+| -------------------------------- | ------------------------------------------- |
+| Schools or organizations created | 2 for each account                          |
+| Members                          | 100 in each workspace                       |
+| Invitations                      | 50 a day for each person and each workspace |
+
+Names cannot contain web or email addresses, because they appear in emails.
+
+**Manage workspace → Joining** holds three more ways in. Everyone who joins this
+way is a Teacher.
+
+- **Join link:** one link for all teachers, for 30 days. Only its hash is stored,
+  so it is shown once. Making a new link or turning it off ends the old one.
+- **School email:** prove you own a domain by adding the TXT record shown there to
+  its DNS. The school then gets a **Verified** mark, and teachers with a confirmed
+  address at exactly that domain are offered to join. Shared domains such as
+  gmail.com are refused, and one domain belongs to one school.
+- **Approval:** on by default, so an Admin answers each request. When off, people
+  join at once. Someone declined or removed needs a new invitation.
+
+Students still join games with a code and no account.
+
+AI apps save new quizzes in the workspace chosen when connecting them. Change it in
+**Account settings → AI apps**. If the teacher leaves it, their own classroom is used.
+
 ## Invite a teacher
 
 1. Open **Manage workspace → Invitations**.
 2. Enter the intended teacher's email and choose Teacher or Admin.
 3. Choose whether to send email as well, if the operator configured a sender.
+   To invite several people, paste their addresses separated by commas or new lines.
 4. Select **Create invitation** and copy the private invitation link before closing.
 5. Share it only with the invited teacher. The link expires after 48 hours and is
    usable once. Revoke pending invitations from the same panel when needed.

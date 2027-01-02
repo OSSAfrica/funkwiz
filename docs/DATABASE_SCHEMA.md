@@ -20,6 +20,11 @@ and `migrations/0004_workspace_indexes.sql`.
 | `member`                  | Workspace/user membership and role                                                       | Unique workspace/user pair; user index                                            |
 | `invitation`              | Invited email, role, status, expiry and inviter                                          | Workspace/user foreign keys                                                       |
 | `workspace_invite_proof`  | Hashed private registration proof for an invitation                                      | Unique hash; invitation foreign key                                               |
+| `organization_profile`    | Marks a hosted school or organization, its creator and whether joining needs approval    | One for each organization; creator indexed                                        |
+| `workspace_join_link`     | Hash and expiry of an organization’s reusable join link                                  | One for each organization; unique hash                                            |
+| `workspace_domain`        | Email domain, its DNS proof and when it was verified                                     | One for each organization; verified domains unique                                |
+| `workspace_join_request`  | People waiting to join, or declined                                                      | Unique organization and user                                                      |
+| `ai_app_space`            | Workspace where an AI app saves new quizzes                                              | User and app primary key                                                          |
 | `workspace_audit`         | Actor, workspace, action, subject ID and timestamp                                       | No secrets or learner-answer payloads                                             |
 | `quiz`                    | Title, description, cover, question array, timestamps, owner                             | Owner foreign key with cascade delete; owner/updated-time index                   |
 | `jwks`                    | Encrypted keys that sign AI apps' passes                                                 | Text primary key                                                                  |

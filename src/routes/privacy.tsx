@@ -26,7 +26,7 @@ const sections: LegalSection[] = [
     text: [
       "Your name, email address, optional photo, and how you sign in. Passwords are stored only as a one-way hash. If you use Google or GitHub, we store your account identifier and the access details they return.",
       "While you are signed in, we keep your session with its IP address and browser type. We also briefly use IP addresses to limit repeated requests.",
-      "The quizzes you write, the games you host, their reports, your workspaces, and a log of workspace changes such as invitations and sharing.",
+      "The quizzes you write, the games you host, their reports, your workspaces, requests to join a school or organization, and a log of workspace changes such as invitations and sharing.",
     ],
   },
   {

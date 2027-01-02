@@ -63,6 +63,8 @@ const library = (page: Page) =>
 test("a teacher signs up with a password, confirms, and reaches a workspace", async ({
   browser,
 }) => {
+  // Runs first, while the server is still compiling its pages.
+  test.setTimeout(90_000);
   const { context, page } = await visitor(browser, 390);
   const email = "signup@example.test";
   try {
@@ -89,7 +91,7 @@ test("a teacher signs up with a password, confirms, and reaches a workspace", as
       name: "Check your inbox.",
       exact: true,
     });
-    await expect(inbox).toBeVisible();
+    await expect(inbox).toBeVisible({ timeout: 15_000 });
     await page.screenshot({
       path: "test-results/hosted-inbox.png",
       fullPage: true,
@@ -186,6 +188,138 @@ test("a signed-in teacher can accept a workspace invitation", async ({
     await expect(
       owner.page.getByText("guest@example.test").first(),
     ).toBeVisible();
+  } finally {
+    await owner.context.close();
+    await guest.context.close();
+  }
+});
+
+test("a teacher sets up a school, and a colleague joins with its link", async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const owner = await visitor(browser);
+  const guest = await visitor(browser, 390);
+  const workspace = (page: Page) =>
+    page.getByRole("combobox", { name: "Active workspace", exact: true });
+  const manage = async (page: Page, tab: string | RegExp) => {
+    await page
+      .getByRole("button", { name: "Manage workspace", exact: true })
+      .click();
+    await page.getByRole("tab", { name: tab }).click();
+  };
+  try {
+    // The homepage link survives signing up and confirming the address.
+    await open(owner.page, "/");
+    await owner.page
+      .getByRole("link", { name: "Set up a school or organization" })
+      .click();
+    await expect(owner.page).toHaveURL(/\/login\?create=true&next=/);
+    await createTeacher(owner.page, "Head", "head@example.test");
+    await open(
+      owner.page,
+      `${confirmationPath("head@example.test")}&next=%2Fnew-organization`,
+    );
+    await open(owner.page, "/login?next=%2Fnew-organization");
+    await owner.page
+      .getByLabel("Email address", { exact: true })
+      .fill("head@example.test");
+    await owner.page.getByLabel("Password", { exact: true }).fill(password);
+    await owner.page
+      .getByRole("button", { name: "Let’s go", exact: true })
+      .click();
+    const name = owner.page.getByLabel("School name", { exact: true });
+    await expect(name).toBeEnabled({ timeout: 15_000 });
+    await name.fill("www.hillside.example");
+    await owner.page
+      .getByRole("button", { name: "Create school", exact: true })
+      .click();
+    await expect(owner.page.getByRole("alert")).toContainText("name only");
+    await name.fill("Hillside School");
+    await owner.page.screenshot({
+      path: "test-results/new-organization.png",
+      fullPage: true,
+    });
+    await owner.page
+      .getByRole("button", { name: "Create school", exact: true })
+      .click();
+    await expect(library(owner.page)).toBeVisible({ timeout: 15_000 });
+    await expect(workspace(owner.page)).toHaveText("Hillside School");
+
+    await manage(owner.page, "Joining");
+    await owner.page
+      .getByRole("button", { name: "Create join link", exact: true })
+      .click();
+    const link = await owner.page
+      .getByLabel("Your join link", { exact: true })
+      .inputValue();
+    await owner.page.screenshot({ path: "test-results/joining.png" });
+
+    // Signed out, then a new account, then back to the same link.
+    await open(guest.page, link);
+    await expect(
+      guest.page.getByRole("heading", { name: "Join Hillside School" }),
+    ).toBeVisible();
+    await createTeacher(guest.page, "Kofi", "kofi@example.test");
+    await open(guest.page, link);
+    await guest.page
+      .getByRole("link", { name: "I already have an account", exact: true })
+      .click();
+    await guest.page
+      .getByLabel("Email address", { exact: true })
+      .fill("kofi@example.test");
+    await guest.page.getByLabel("Password", { exact: true }).fill(password);
+    await guest.page
+      .getByRole("button", { name: "Let’s go", exact: true })
+      .click();
+    await guest.page
+      .getByRole("button", { name: "Ask to join", exact: true })
+      .click();
+    await expect(guest.page.getByText("Request sent.")).toBeVisible();
+    await guest.page.screenshot({
+      path: "test-results/join-team.png",
+      fullPage: true,
+    });
+    expect(
+      await guest.page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+
+    await owner.page.reload();
+    await owner.page.waitForLoadState("networkidle");
+    await expect(owner.page.getByText("1 waiting to join")).toBeVisible();
+    await manage(owner.page, "Joining (1)");
+    await owner.page
+      .getByRole("button", { name: "Approve Kofi", exact: true })
+      .click();
+    await expect(owner.page.getByText("Nobody is waiting.")).toBeVisible();
+
+    // Several invitations at once, with a refused one reported by itself.
+    await owner.page.getByRole("tab", { name: "Invitations" }).click();
+    await owner.page
+      .getByLabel("Teacher email", { exact: true })
+      .fill("one@example.test, two@example.test\nkofi@example.test");
+    await owner.page
+      .getByRole("button", { name: "Create invitation", exact: true })
+      .click();
+    await expect(
+      owner.page.getByText("2 of 3 invitations created"),
+    ).toBeVisible({ timeout: 15_000 });
+    await owner.page.screenshot({ path: "test-results/invite-many.png" });
+
+    // Signing in again returns to the school chosen last.
+    await open(guest.page, "/");
+    await workspace(guest.page).click();
+    await guest.page.getByRole("option", { name: "Hillside School" }).click();
+    await expect(workspace(guest.page)).toHaveText("Hillside School");
+    await expect(
+      guest.page.getByRole("button", { name: "Manage workspace" }),
+    ).toHaveCount(0);
+    await guest.context.clearCookies();
+    await signIn(guest.page, "kofi@example.test");
+    await expect(library(guest.page)).toBeVisible({ timeout: 15_000 });
+    await expect(workspace(guest.page)).toHaveText("Hillside School");
   } finally {
     await owner.context.close();
     await guest.context.close();
@@ -373,6 +507,21 @@ test("a teacher connects an AI app, opens the quiz it made, and disconnects it",
   };
   try {
     await createTeacher(page, "Abena", email);
+    await signIn(page, email);
+    await expect(library(page)).toBeVisible({ timeout: 15_000 });
+    await open(page, "/new-organization");
+    await page
+      .getByLabel("School name", { exact: true })
+      .fill("Abena’s School");
+    await page
+      .getByRole("button", { name: "Create school", exact: true })
+      .click();
+    const workspace = page.getByRole("combobox", {
+      name: "Active workspace",
+      exact: true,
+    });
+    await expect(workspace).toHaveText("Abena’s School", { timeout: 15_000 });
+    await context.clearCookies();
     const app = await post("/api/auth/oauth2/register", {
       redirect_uris: [callback],
       client_name: "Test agent",
@@ -403,6 +552,9 @@ test("a teacher connects an AI app, opens the quiz it made, and disconnects it",
     await expect(
       page.getByRole("radio", { name: /Read and change/ }),
     ).toBeChecked();
+    await expect(
+      page.getByLabel("Save its new quizzes in", { exact: true }),
+    ).toHaveText("Abena’s School");
     await page.screenshot({
       path: "test-results/hosted-connect.png",
       fullPage: true,
@@ -450,11 +602,18 @@ test("a teacher connects an AI app, opens the quiz it made, and disconnects it",
     expect(made.status).toBe(200);
     const id = /\?quiz=([0-9a-f-]{36})/.exec(made.text)![1];
 
+    // The link finds it from another workspace too.
+    await open(page, "/");
+    await workspace.click();
+    await page.getByRole("option", { name: "Abena's classroom" }).click();
+    await expect(workspace).toHaveText("Abena's classroom");
     await open(page, `/?quiz=${id}`);
     await expect(page.getByLabel("Quiz title", { exact: true })).toHaveValue(
       "Made in a chat",
+      { timeout: 15_000 },
     );
     await page.keyboard.press("Escape");
+    await expect(workspace).toHaveText("Abena’s School");
     await page
       .getByRole("button", { name: "Teacher account", exact: true })
       .click();
@@ -464,6 +623,9 @@ test("a teacher connects an AI app, opens the quiz it made, and disconnects it",
     const apps = page.getByRole("region", { name: "AI apps" });
     await expect(apps.locator("code")).toHaveText(`${base}/mcp`);
     await expect(apps.getByText("Can read and change")).toBeVisible();
+    await expect(
+      apps.getByRole("combobox", { name: /^Where Test agent/ }),
+    ).toHaveText("Abena’s School");
     await apps.scrollIntoViewIfNeeded();
     await page.screenshot({ path: "test-results/hosted-ai-apps.png" });
     await apps

@@ -36,8 +36,9 @@ The last three need **Read and change**. An app can't:
 - see students, live games, results, or quizzes that other teachers wrote
 - host a game, share a quiz, or delete a quiz or a question
 
-New quizzes go to your own classroom on the hosted service, or to the first
-workspace you joined on a School installation. Check every question before class:
+If you belong to several workspaces, choose where new quizzes go when you connect.
+Change it later in Account settings. Without a choice they go to your own classroom
+on the hosted service, or to the first workspace you joined on a School installation. Check every question before class:
 AI can be wrong. Earlier wording isn't kept when an app rewrites a question.
 
 What an app reads goes to the company that runs it. Don't keep personal information
