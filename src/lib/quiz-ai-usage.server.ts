@@ -4,7 +4,7 @@ export type AiUsageScope = {
 };
 type StoredScope =
   | AiUsageScope
-  | { type: "installation" | "own-key"; id: string };
+  | { type: "installation" | "own-key" | "ai-app"; id: string };
 
 export function usageScope(scope: {
   workspaceId: string | null;

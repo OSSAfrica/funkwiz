@@ -7,21 +7,23 @@ Source: `src/db/schema.ts`. Migrations:
 `migrations/0002_fancy_microchip.sql`, `migrations/0003_school_workspaces.sql`,
 and `migrations/0004_workspace_indexes.sql`.
 
-| Table                     | Stored data                                                         | Constraints and indexes                                                           |
-| ------------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `user`                    | Teacher name, email, verified state, image, timestamps              | Text primary key; unique email                                                    |
-| `account`                 | Credential hash or OAuth identity/tokens                            | User foreign key with cascade delete; user index; unique provider/account pair    |
-| `session`                 | Session token, expiry, user, request metadata                       | Unique token; user foreign key with cascade delete; user index                    |
-| `verification`            | Better Auth verification and OAuth state values                     | Identifier index and expiry                                                       |
-| `rate_limit`              | Authentication request counters                                     | Unique limiter key                                                                |
-| `live_session`            | Owner, room code, title, lifecycle times, status, final JSON report | Owner foreign key with cascade delete; owner/created-time and code/expiry indexes |
-| `email_delivery_settings` | Teacher email-provider selection and update time                    | Teacher primary/foreign key with cascade delete                                   |
-| `organization`            | School workspace name, slug and metadata                            | Unique slug; workspace primary key                                                |
-| `member`                  | Workspace/user membership and role                                  | Unique workspace/user pair; user index                                            |
-| `invitation`              | Invited email, role, status, expiry and inviter                     | Workspace/user foreign keys                                                       |
-| `workspace_invite_proof`  | Hashed private registration proof for an invitation                 | Unique hash; invitation foreign key                                               |
-| `workspace_audit`         | Actor, workspace, action, subject ID and timestamp                  | No secrets or learner-answer payloads                                             |
-| `quiz`                    | Title, description, cover, question array, timestamps, owner        | Owner foreign key with cascade delete; owner/updated-time index                   |
+| Table                     | Stored data                                                                              | Constraints and indexes                                                           |
+| ------------------------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `user`                    | Teacher name, email, verified state, image, timestamps                                   | Text primary key; unique email                                                    |
+| `account`                 | Credential hash or OAuth identity/tokens                                                 | User foreign key with cascade delete; user index; unique provider/account pair    |
+| `session`                 | Session token, expiry, user, request metadata                                            | Unique token; user foreign key with cascade delete; user index                    |
+| `verification`            | Better Auth verification and OAuth state values                                          | Identifier index and expiry                                                       |
+| `rate_limit`              | Authentication request counters                                                          | Unique limiter key                                                                |
+| `live_session`            | Owner, room code, title, lifecycle times, status, final JSON report                      | Owner foreign key with cascade delete; owner/created-time and code/expiry indexes |
+| `email_delivery_settings` | Teacher email-provider selection and update time                                         | Teacher primary/foreign key with cascade delete                                   |
+| `organization`            | School workspace name, slug and metadata                                                 | Unique slug; workspace primary key                                                |
+| `member`                  | Workspace/user membership and role                                                       | Unique workspace/user pair; user index                                            |
+| `invitation`              | Invited email, role, status, expiry and inviter                                          | Workspace/user foreign keys                                                       |
+| `workspace_invite_proof`  | Hashed private registration proof for an invitation                                      | Unique hash; invitation foreign key                                               |
+| `workspace_audit`         | Actor, workspace, action, subject ID and timestamp                                       | No secrets or learner-answer payloads                                             |
+| `quiz`                    | Title, description, cover, question array, timestamps, owner                             | Owner foreign key with cascade delete; owner/updated-time index                   |
+| `jwks`                    | Encrypted keys that sign AI apps' passes                                                 | Text primary key                                                                  |
+| `oauth_*`                 | [AI apps](AI_APPS.md) that teachers allowed, what each may do, and hashed refresh passes | User and app foreign keys with cascade delete                                     |
 
 Dates use SQLite integers with Drizzle `timestamp_ms` conversion. Booleans use
 integers. Question arrays are validated and stored as JSON text. Each quiz write

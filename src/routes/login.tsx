@@ -1,6 +1,7 @@
 import { socialHead } from "@/lib/social";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { getLoginOptions, getTeacher } from "@/lib/auth.functions";
+import { returnTo } from "@/lib/return-to";
 import {
   SignInScreen,
   type OAuthError,
@@ -18,13 +19,14 @@ function oauthErrorFrom(value: unknown): OAuthError | undefined {
 export const Route = createFileRoute("/login")({
   validateSearch: (
     search: Record<string, unknown>,
-  ): { error?: OAuthError; create?: boolean } => ({
+  ): { error?: OAuthError; create?: boolean; next?: string } => ({
     error: oauthErrorFrom(search.error),
     // The homepage links straight to the new-account form.
     create: search.create === true || undefined,
+    next: returnTo(search.next),
   }),
-  beforeLoad: async () => {
-    if (await getTeacher()) throw redirect({ to: "/" });
+  beforeLoad: async ({ search }) => {
+    if (await getTeacher()) throw redirect({ href: search.next ?? "/" });
   },
   loader: () => getLoginOptions(),
   head: ({ match }) => socialHead("teacher", match.context.siteOrigin),
@@ -32,11 +34,12 @@ export const Route = createFileRoute("/login")({
 });
 function Login() {
   const options = Route.useLoaderData();
-  const { error, create } = Route.useSearch();
+  const { error, create, next } = Route.useSearch();
   return (
     <SignInScreen
       options={options}
       oauthError={error}
+      next={next}
       creating={create && options.hosted}
     />
   );

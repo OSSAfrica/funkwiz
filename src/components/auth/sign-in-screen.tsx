@@ -44,10 +44,13 @@ export function SignInScreen({
   options,
   oauthError,
   creating = false,
+  next = "/",
 }: {
   options: LoginOptions;
   oauthError?: OAuthError;
   creating?: boolean;
+  /** The page that asked for signing in, already checked. */
+  next?: string;
 }) {
   const copy = accountCopy(Boolean(options.school), Boolean(options.hosted));
   const [setup, setSetup] = useState(
@@ -99,7 +102,7 @@ export function SignInScreen({
         : await authClient.signIn.email({
             email,
             password,
-            callbackURL: `${location.origin}/`,
+            callbackURL: `${location.origin}${next}`,
           });
       if (result.error) {
         if (result.error.code === "EMAIL_NOT_VERIFIED") {
@@ -115,7 +118,7 @@ export function SignInScreen({
         setConfirming(email);
         return;
       }
-      await router.navigate({ to: "/" });
+      await router.navigate({ href: next });
     } catch {
       setError(
         "We couldn’t connect. Please check your connection and try again.",
@@ -175,7 +178,7 @@ export function SignInScreen({
               google={options.googleEnabled}
               github={options.githubEnabled}
               disabled={busy}
-              callbackURL={() => `${location.origin}/`}
+              callbackURL={() => `${location.origin}${next}`}
               onBusy={setBusy}
               onError={setError}
             />

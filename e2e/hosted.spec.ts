@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { createHmac, randomInt } from "node:crypto";
+import { createHash, createHmac, randomInt, randomUUID } from "node:crypto";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
 const base = "http://127.0.0.1:3103";
@@ -351,3 +351,139 @@ for (const width of [1440, 390])
       await context.close();
     }
   });
+
+test("a teacher connects an AI app, opens the quiz it made, and disconnects it", async ({
+  browser,
+}) => {
+  test.setTimeout(90_000);
+  const { context, page } = await visitor(browser, 390);
+  const callback = "http://127.0.0.1:45871/callback";
+  const email = "ai-apps@example.test";
+  const post = async (path: string, data: object, headers = {}) => {
+    const response = await fetch(`${base}${path}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+        ...headers,
+      },
+      body: JSON.stringify(data),
+    });
+    return { status: response.status, text: await response.text() };
+  };
+  try {
+    await createTeacher(page, "Abena", email);
+    const app = await post("/api/auth/oauth2/register", {
+      redirect_uris: [callback],
+      client_name: "Test agent",
+    });
+    const { client_id } = JSON.parse(app.text) as { client_id: string };
+    const verifier = "a-made-up-verifier-that-is-long-enough-for-this-test";
+    const asked = new URLSearchParams({
+      response_type: "code",
+      client_id,
+      redirect_uri: callback,
+      code_challenge: createHash("sha256").update(verifier).digest("base64url"),
+      code_challenge_method: "S256",
+      state: "a+b/c=",
+      scope: "quizzes:read quizzes:change offline_access",
+      resource: `${base}/mcp`,
+    });
+    await open(page, `/api/auth/oauth2/authorize?${asked}`);
+    await expect(page).toHaveURL(/\/connect\?request=/);
+    await page.getByRole("link", { name: "Sign in to continue" }).click();
+    await page.waitForLoadState("networkidle");
+    await page.getByLabel("Email address", { exact: true }).fill(email);
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Let’s go", exact: true }).click();
+    await expect(
+      page.getByRole("heading", { name: /into your Funkwiz account/ }),
+    ).toBeVisible();
+    await expect(page.getByText(`signed in as ${email}`)).toBeVisible();
+    await expect(
+      page.getByRole("radio", { name: /Read and change/ }),
+    ).toBeChecked();
+    await page.screenshot({
+      path: "test-results/hosted-connect.png",
+      fullPage: true,
+    });
+
+    // The app itself isn't running, so answer in its place.
+    await page.route(`${callback}**`, (route) =>
+      route.fulfill({ body: "Connected" }),
+    );
+    await page.getByRole("button", { name: "Allow", exact: true }).click();
+    await page.waitForURL(`${callback}**`);
+    const back = new URL(page.url());
+    expect(back.searchParams.get("state")).toBe("a+b/c=");
+    const passes = await fetch(`${base}/api/auth/oauth2/token`, {
+      method: "POST",
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        client_id,
+        code: back.searchParams.get("code")!,
+        redirect_uri: callback,
+        code_verifier: verifier,
+        resource: `${base}/mcp`,
+      }),
+    });
+    const { access_token } = (await passes.json()) as { access_token: string };
+    const call = (params: object) =>
+      post(
+        "/mcp",
+        { jsonrpc: "2.0", id: 1, method: "tools/call", params },
+        { Authorization: `Bearer ${access_token}` },
+      );
+    const made = await call({
+      name: "create_quiz",
+      arguments: {
+        title: "Made in a chat",
+        questions: [
+          {
+            prompt: "What do plants absorb?",
+            correctAnswer: "Light",
+            wrongAnswers: ["Sand", "Iron", "Glass"],
+          },
+        ],
+      },
+    });
+    expect(made.status).toBe(200);
+    const id = /\?quiz=([0-9a-f-]{36})/.exec(made.text)![1];
+
+    await open(page, `/?quiz=${id}`);
+    await expect(page.getByLabel("Quiz title", { exact: true })).toHaveValue(
+      "Made in a chat",
+    );
+    await page.keyboard.press("Escape");
+    await page
+      .getByRole("button", { name: "Teacher account", exact: true })
+      .click();
+    await page
+      .getByRole("menuitem", { name: "Account settings", exact: true })
+      .click();
+    const apps = page.getByRole("region", { name: "AI apps" });
+    await expect(apps.locator("code")).toHaveText(`${base}/mcp`);
+    await expect(apps.getByText("Can read and change")).toBeVisible();
+    await apps.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: "test-results/hosted-ai-apps.png" });
+    await apps
+      .getByRole("button", { name: "Disconnect Test agent (on a computer)" })
+      .click();
+    await expect(apps.getByText("Nothing yet.")).toBeVisible();
+    expect((await call({ name: "list_quizzes", arguments: {} })).status).toBe(
+      401,
+    );
+  } finally {
+    await context.close();
+  }
+});
+
+test("a quiz link asks a signed-out teacher to sign in first", async ({
+  page,
+}) => {
+  const link = `/?quiz=${randomUUID()}`;
+  await open(page, link);
+  await expect(page).toHaveURL(/\/login\?next=/);
+  await open(page, "/login?next=https://evil.test/");
+  await expect(page).not.toHaveURL(/evil/);
+});

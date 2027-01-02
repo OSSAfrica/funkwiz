@@ -52,6 +52,12 @@ The same browser can restore its identity, saved choice and score through its pr
 room cookie. Switching browsers/devices or clearing cookies loses that identity.
 Automatic timers continue while the host reconnects. See [troubleshooting](TROUBLESHOOTING.md).
 
+## Can I use Funkwiz from Claude or ChatGPT?
+
+Yes, where the installation allows it. Open **Account settings → Use Funkwiz in your
+AI app** and follow the steps for your app. It can then read the quizzes you wrote
+and, if you choose, create and edit them. It can't see students or results.
+
 ## Can I create a quiz with AI or import a document?
 
 The import dialog can generate an editable quiz draft from pasted text or PDF,
