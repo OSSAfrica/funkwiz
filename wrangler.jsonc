@@ -26,6 +26,9 @@
     "binding": "AI",
   },
   "upload_source_maps": true,
+  "triggers": {
+    "crons": ["17 * * * *"],
+  },
   "durable_objects": {
     "bindings": [
       {

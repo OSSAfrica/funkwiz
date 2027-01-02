@@ -7,6 +7,7 @@ import { database, getTeacherSession, requireTeacher } from "../auth.server";
 import { and, eq } from "drizzle-orm";
 import { hostedTenant, member, organization } from "@/db/schema";
 import { workspaceMode } from "../auth-policy";
+import { isWorkspaceRole } from "../workspace-policy";
 import { mayBeApp } from "./apps";
 import { connectionsOf, disconnect } from "./connections.server";
 import { chooseSpace } from "./quizzes.server";
@@ -18,6 +19,7 @@ async function spacesOf(userId: string) {
     .select({
       id: organization.id,
       name: organization.name,
+      role: member.role,
       own: hostedTenant.userId,
     })
     .from(member)
@@ -32,6 +34,7 @@ async function spacesOf(userId: string) {
     .where(eq(member.userId, userId))
     .orderBy(member.createdAt, member.id);
   return rows
+    .filter(({ role }) => isWorkspaceRole(role))
     .sort((a, b) => Number(Boolean(b.own)) - Number(Boolean(a.own)))
     .map(({ id, name }) => ({ id, name }));
 }

@@ -197,14 +197,24 @@ test("teachers get separate workspaces and cannot switch into another tenant", a
       body: { organizationId: adaScope.workspaceId! },
     }),
   ).rejects.toThrow();
-  // Even a session pointing at another tenant grants nothing without membership.
+  // Even a session pointing at another tenant only opens the teacher's own.
   await env.DB.prepare(
     "UPDATE session SET active_organization_id = ? WHERE user_id = ?",
   )
     .bind(adaScope.workspaceId, benScope.user.id)
     .run();
-  await expect(requireWorkspace(benHeaders)).rejects.toThrow(
-    "Choose a workspace you belong to",
+  expect(await requireWorkspace(benHeaders)).toMatchObject({
+    workspaceId: benScope.workspaceId,
+    role: "owner",
+  });
+  // The same goes for a school that paused them.
+  await env.DB.prepare(
+    "INSERT INTO member (id, organization_id, user_id, role, created_at) VALUES ('paused', ?, ?, 'paused', 0)",
+  )
+    .bind(adaScope.workspaceId, benScope.user.id)
+    .run();
+  expect((await requireWorkspace(benHeaders)).workspaceId).toBe(
+    benScope.workspaceId,
   );
 });
 

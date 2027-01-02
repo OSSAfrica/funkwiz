@@ -19,8 +19,11 @@ export function parsePhoto(value: unknown) {
   return photo;
 }
 
-/** Crops to a small square in the browser; this also strips photo metadata. */
-export async function preparePhoto(file: File) {
+/**
+ * Makes a small square in the browser, which also strips photo metadata. A face
+ * is cropped; a logo is shown whole, on white.
+ */
+export async function preparePhoto(file: File, whole = false) {
   if (!["image/jpeg", "image/png", "image/webp"].includes(file.type))
     throw new Error("Choose a JPEG, PNG or WebP picture.");
   if (file.size > 10 * 1024 * 1024)
@@ -29,23 +32,24 @@ export async function preparePhoto(file: File) {
     throw new Error("That picture could not be read. Try another one.");
   });
   const size = 160;
-  const crop = Math.min(bitmap.width, bitmap.height);
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Your browser could not prepare the picture.");
   context.fillStyle = "#fff";
   context.fillRect(0, 0, size, size);
+  const scale = (whole ? Math.min : Math.max)(
+    size / bitmap.width,
+    size / bitmap.height,
+  );
+  const width = bitmap.width * scale;
+  const height = bitmap.height * scale;
   context.drawImage(
     bitmap,
-    (bitmap.width - crop) / 2,
-    (bitmap.height - crop) / 2,
-    crop,
-    crop,
-    0,
-    0,
-    size,
-    size,
+    (size - width) / 2,
+    (size - height) / 2,
+    width,
+    height,
   );
   bitmap.close();
   return parsePhoto(canvas.toDataURL("image/jpeg", 0.85));
