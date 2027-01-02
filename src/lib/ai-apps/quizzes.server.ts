@@ -1,5 +1,6 @@
 import { and, count, desc, eq, inArray, isNull } from "drizzle-orm";
 import {
+  aiAppSpace,
   hostedTenant,
   member,
   organization,
@@ -32,6 +33,7 @@ export async function teacherNow(
   db: Database,
   settings: AuthSettings,
   userId: string,
+  clientId?: string,
 ): Promise<Teacher | null> {
   const person = await db
     .select({ email: user.email, verified: user.emailVerified })
@@ -63,8 +65,45 @@ export async function teacherNow(
         .where(eq(hostedTenant.userId, userId))
         .get()
     : undefined;
-  const home = own && workspaces.includes(own.id) ? own.id : workspaces[0];
+  const chosen = clientId ? await spaceOf(db, userId, clientId) : undefined;
+  // A space the teacher has left no longer counts.
+  const home =
+    [chosen, own?.id].find((id) => id && workspaces.includes(id)) ??
+    workspaces[0];
   return home ? { id: userId, home, workspaces } : null;
+}
+
+export async function spaceOf(db: Database, userId: string, clientId: string) {
+  const row = await db
+    .select({ id: aiAppSpace.organizationId })
+    .from(aiAppSpace)
+    .where(
+      and(eq(aiAppSpace.userId, userId), eq(aiAppSpace.clientId, clientId)),
+    )
+    .get();
+  return row?.id;
+}
+export async function chooseSpace(
+  db: Database,
+  userId: string,
+  clientId: string,
+  organizationId: string,
+) {
+  const belongs = await db
+    .select({ id: member.id })
+    .from(member)
+    .where(
+      and(eq(member.userId, userId), eq(member.organizationId, organizationId)),
+    )
+    .get();
+  if (!belongs) throw new Error("Choose a workspace you belong to.");
+  await db
+    .insert(aiAppSpace)
+    .values({ userId, clientId, organizationId })
+    .onConflictDoUpdate({
+      target: [aiAppSpace.userId, aiAppSpace.clientId],
+      set: { organizationId },
+    });
 }
 
 /** Only quizzes this teacher wrote, in places they can still open. */
@@ -243,11 +282,19 @@ export async function createOwnQuiz(
     createdAt: now,
     updatedAt: now,
   });
+  const space = teacher.home
+    ? await db
+        .select({ name: organization.name })
+        .from(organization)
+        .where(eq(organization.id, teacher.home))
+        .get()
+    : undefined;
   return {
     id: quiz.id,
     version: versionOf(now),
     title: quiz.title,
     questionCount: quiz.questions.length,
+    ...(space && { workspace: space.name }),
     link: linkTo(origin, quiz.id),
   };
 }

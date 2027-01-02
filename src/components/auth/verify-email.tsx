@@ -73,9 +73,12 @@ export function ConfirmationSent({
 export function VerifyEmailScreen({
   token,
   invite,
+  next,
 }: {
   token?: string;
   invite?: string;
+  /** The page that asked for an account, already checked. */
+  next?: string;
 }) {
   const [busy, setBusy] = useState(false);
   const [state, setState] = useState<"ready" | "done" | "invalid">(
@@ -146,7 +149,7 @@ export function VerifyEmailScreen({
                 Continue to your invitation <ArrowRight size={17} />
               </Link>
             ) : (
-              <Link to="/login" search={{}}>
+              <Link to="/login" search={{ next }}>
                 Go to sign in <ArrowRight size={17} />
               </Link>
             )}

@@ -49,6 +49,11 @@ const faqs = [
       "Yes. Trainers, clubs, study groups and community events can host games in the same way.",
   },
   {
+    question: "Can my whole school use it?",
+    answer:
+      "Yes. Create a free account, then add your school or organization. You can invite colleagues, share quizzes with them and choose who manages the team. Students still join without accounts.",
+  },
+  {
     question: "Can our school run its own copy?",
     answer:
       "Yes. Funkwiz is open source, and the guide on GitHub shows how to set it up on your own account.",
@@ -109,6 +114,14 @@ export function LandingPage({ operator }: { operator: string | null }) {
                 Got a game code?{" "}
                 <Link to="/join" search={{}}>
                   Join your class
+                </Link>
+                <br />
+                Here for your whole team?{" "}
+                <Link
+                  to="/login"
+                  search={{ create: true, next: "/new-organization" }}
+                >
+                  Set up a school or organization
                 </Link>
               </p>
             </div>
