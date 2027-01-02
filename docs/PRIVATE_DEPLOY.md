@@ -151,6 +151,9 @@ another positive limit. All workspaces together get 200 unless
 `QUIZ_AI_TOTAL_DAILY_LIMIT` sets another positive limit. These count requests,
 not cost, so also watch provider spending. Billing and paid-plan limits remain future work.
 
+Teachers can connect Claude, ChatGPT and other AI apps to their quizzes. Set
+`AI_APPS_ENABLED` to `false` to turn that off. See [AI apps](AI_APPS.md#for-operators).
+
 ## Before pushing source
 
 ```sh

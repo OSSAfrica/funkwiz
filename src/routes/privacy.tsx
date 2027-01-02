@@ -45,6 +45,13 @@ const sections: LegalSection[] = [
     ],
   },
   {
+    title: "AI apps you connect",
+    text: [
+      "You can let an AI app, such as Claude or ChatGPT, read the quizzes you wrote and, if you choose, create and edit them. What the app reads goes to the company that runs it, under your agreement with that company. Apps cannot see students or their results.",
+      "We keep which apps you allowed, when, and what keeps them connected, and we count their requests. Disconnect an app in Account settings to remove its access.",
+    ],
+  },
+  {
     title: "Who processes it",
     text: [
       "Cloudflare hosts the service, its database and, by default, its AI models. An email provider delivers account emails. Google or GitHub is involved only if you sign in with it.",

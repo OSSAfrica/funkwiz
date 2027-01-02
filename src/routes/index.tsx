@@ -77,15 +77,25 @@ export const Route = createFileRoute("/")({
   // Lets other pages' sidebars open a library tool.
   validateSearch: (
     search: Record<string, unknown>,
-  ): { open?: "create" | "import" } => ({
+  ): { open?: "create" | "import"; quiz?: string } => ({
     open:
       search.open === "create" || search.open === "import"
         ? search.open
         : undefined,
+    // AI apps give teachers a link to what they made.
+    quiz:
+      typeof search.quiz === "string" && /^[0-9a-f-]{36}$/.test(search.quiz)
+        ? search.quiz
+        : undefined,
   }),
-  beforeLoad: async () => {
+  beforeLoad: async ({ search }) => {
     const teacher = await getTeacher();
     if (teacher) return { teacher, service: null };
+    if (search.quiz)
+      throw redirect({
+        to: "/login",
+        search: { next: `/?quiz=${search.quiz}` },
+      });
     // A public service introduces itself. Private installations go to sign-in.
     const service = await getLegalDetails();
     if (!service.hosted) throw redirect({ to: "/login", search: {} });
@@ -158,8 +168,9 @@ function Library({
   const { quizzes, error, busy, save, remove, migrate, share, copy } =
     useQuizLibrary(initial.quizzes);
   const [migrationError, setMigrationError] = useState("");
-  const { open } = Route.useSearch();
+  const { open, quiz: linked } = Route.useSearch();
   const [modal, setModal] = useState<WorkspaceModal>(null);
+  const [notice, setNotice] = useState("");
   useEffect(() => {
     if (!open) return;
     setModal(
@@ -174,10 +185,19 @@ function Library({
     clientReady,
     serverReady,
   );
+  useEffect(() => {
+    if (!linked) return;
+    const quiz = quizzes.find(({ id }) => id === linked);
+    if (quiz && quiz.canEdit !== false) setModal({ type: "editor", quiz });
+    else
+      setNotice(
+        "That quiz isn’t in this workspace. It may be in another one, or deleted.",
+      );
+    void navigate({ to: "/", search: {}, replace: true });
+  }, [linked, quizzes, navigate]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
   const [sort, setSort] = useState<QuizSort>("newest");
-  const [notice, setNotice] = useState("");
   const filtered = sortQuizzes(
     quizzes.filter(
       (q) =>
