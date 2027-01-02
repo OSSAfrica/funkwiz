@@ -19,7 +19,7 @@ import {
   disconnect,
   forgetUnused,
 } from "../src/lib/ai-apps/connections.server";
-import { MOST_QUIZZES } from "../src/lib/ai-apps/quizzes.server";
+import { chooseSpace, MOST_QUIZZES } from "../src/lib/ai-apps/quizzes.server";
 import {
   AI_APP_REQUESTS_A_DAY,
   aiAppDiscovery,
@@ -422,6 +422,40 @@ test("an app sees only the quizzes its own teacher wrote", async () => {
   expect((await call(his.access_token, "tools/list")).response.status).toBe(
     401,
   );
+});
+
+test("new quizzes go to the space chosen for that app, while it lasts", async () => {
+  const ada = await teacher("ada");
+  const ben = await teacher("ben");
+  const pass = (await connect(ada, everything)).access_token;
+  await expect(
+    chooseSpace(database(), ada.id, claude, ben.home),
+  ).rejects.toThrow("you belong to");
+  await env.DB.prepare(
+    "INSERT INTO member(id,organization_id,user_id,role,created_at) VALUES('guest',?,?,'teacher',0)",
+  )
+    .bind(ben.home, ada.id)
+    .run();
+  const save = async (title: string) =>
+    (await use(pass, "create_quiz", { title, questions: [question] }))
+      .workspace as string;
+  expect(await save("First")).toMatch(/^ada/);
+  await chooseSpace(database(), ada.id, claude, ben.home);
+  expect(await connectionsOf(database(), ada.id)).toMatchObject([
+    { app: claude, space: ben.home },
+  ]);
+  expect(await save("Second")).toMatch(/^ben/);
+  const second = await env.DB.prepare(
+    "SELECT workspace_id, visibility FROM quiz WHERE title = 'Second'",
+  ).first();
+  expect(second).toEqual({ workspace_id: ben.home, visibility: "private" });
+  // Having left, the teacher's own classroom is used again.
+  await env.DB.prepare("DELETE FROM member WHERE id = 'guest'").run();
+  expect(await save("Third")).toMatch(/^ada/);
+  await disconnect(database(), ada.id, claude);
+  expect(
+    await env.DB.prepare("SELECT COUNT(*) AS n FROM ai_app_space").first("n"),
+  ).toBe(0);
 });
 
 test("read only means read only", async () => {

@@ -31,6 +31,13 @@ export const Route = createFileRoute("/connect")({
 });
 function Connect() {
   const { request = "" } = Route.useSearch();
-  const { teacher } = Route.useLoaderData();
-  return <AllowScreen asked={request} teacher={teacher} />;
+  const { teacher, spaces, active } = Route.useLoaderData();
+  return (
+    <AllowScreen
+      asked={request}
+      teacher={teacher}
+      spaces={spaces}
+      active={active}
+    />
+  );
 }

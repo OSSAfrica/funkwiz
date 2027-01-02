@@ -2,6 +2,7 @@ import { PersonAvatar } from "@/components/person-avatar";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
 import {
+  BadgeCheck,
   Building2,
   Check,
   Copy,
@@ -42,10 +43,15 @@ import {
   selectWorkspace,
   type WorkspaceState,
 } from "@/lib/workspaces.functions";
+import { joinByEmail } from "@/lib/organizations.functions";
+import { invitedEmails } from "@/lib/organization-policy";
+import { Textarea } from "@/components/ui/textarea";
+import { JoiningSettings } from "./joining-settings";
 
 const roleLabel = (role: string) =>
   role === "owner" ? "Owner" : role === "admin" ? "Admin" : "Teacher";
 type Management = Awaited<ReturnType<typeof getWorkspaceManagement>>;
+type InviteResult = { email: string; url?: string; note: string };
 
 export function WorkspaceControls({ state }: { state: WorkspaceState }) {
   const router = useRouter();
@@ -109,7 +115,22 @@ export function WorkspaceControls({ state }: { state: WorkspaceState }) {
           {roleLabel(state.active.role)}
         </span>
       )}
-      {state.canCreate && (
+      {state.active?.domain && (
+        <span
+          className="inline-flex items-center gap-1 text-xs font-bold text-primary"
+          title={`Proved it owns ${state.active.domain}`}
+        >
+          <BadgeCheck size={15} aria-hidden="true" /> Verified
+        </span>
+      )}
+      {state.canCreate && state.hosted && (
+        <Button size="sm" variant="outline" asChild>
+          <Link to="/new-organization">
+            <Plus size={15} /> Add a school or organization
+          </Link>
+        </Button>
+      )}
+      {state.canCreate && !state.hosted && (
         <Button
           size="sm"
           variant="outline"
@@ -123,6 +144,11 @@ export function WorkspaceControls({ state }: { state: WorkspaceState }) {
         <Button size="sm" variant="outline" onClick={() => setManaging(true)}>
           <Settings2 size={15} /> Manage workspace
         </Button>
+      )}
+      {state.joinRequests > 0 && (
+        <span className="rounded-full bg-accent px-2.5 py-1 text-xs font-bold text-accent-foreground">
+          {state.joinRequests} waiting to join
+        </span>
       )}
       {state.active?.role === "owner" &&
         state.legacyQuizzes + state.legacyReports > 0 && (
@@ -140,6 +166,30 @@ export function WorkspaceControls({ state }: { state: WorkspaceState }) {
       {error && (
         <p role="alert" className="w-full text-sm text-destructive">
           {error}
+        </p>
+      )}
+      {state.suggested && (
+        <p className="flex w-full flex-wrap items-center gap-2 text-sm">
+          {state.suggested.standing === "pending" ? (
+            <span role="status">
+              You’ve asked to join <strong>{state.suggested.name}</strong>. An
+              Admin will answer.
+            </span>
+          ) : (
+            <>
+              <span>
+                <strong>{state.suggested.name}</strong> uses your email domain.
+              </span>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => void act(() => joinByEmail())}
+              >
+                Join them
+              </Button>
+            </>
+          )}
         </p>
       )}
       <Dialog open={creating} onOpenChange={setCreating}>
@@ -259,6 +309,8 @@ function WorkspaceManager({
   const [linkInvitationId, setLinkInvitationId] = useState("");
   const [delivery, setDelivery] = useState("");
   const [copied, setCopied] = useState(false);
+  const [results, setResults] = useState<InviteResult[]>([]);
+  const [progress, setProgress] = useState("");
   const [removing, setRemoving] = useState<string | null>(null);
   useEffect(() => {
     let canceled = false;
@@ -298,7 +350,25 @@ function WorkspaceManager({
   }
   async function invite(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const email = String(new FormData(event.currentTarget).get("email") ?? "");
+    const form = event.currentTarget;
+    const { emails, invalid } = invitedEmails(
+      String(new FormData(form).get("email") ?? ""),
+    );
+    setLink("");
+    setResults([]);
+    if (!emails.length || invalid.length) {
+      setError(
+        invalid.length
+          ? `Check ${invalid.slice(0, 3).join(", ")}. Nothing was sent.`
+          : "Enter at least one email address.",
+      );
+      return;
+    }
+    if (emails.length > 1) {
+      await inviteMany(emails, form);
+      return;
+    }
+    const [email] = emails;
     await act(async () => {
       const result = await inviteWorkspaceTeacher({
         data: { email, role, emailDelivery: sendEmail },
@@ -314,6 +384,44 @@ function WorkspaceManager({
             : "Your private invitation link is ready.",
       );
     });
+  }
+  /** One at a time, so one refused address never stops the others. */
+  async function inviteMany(emails: string[], form: HTMLFormElement) {
+    if (data?.invitesLeft != null && emails.length > data.invitesLeft) {
+      setError(
+        `You can send ${data.invitesLeft} more today. You entered ${emails.length}.`,
+      );
+      return;
+    }
+    await act(async () => {
+      const done: InviteResult[] = [];
+      for (const email of emails) {
+        setProgress(`Inviting ${done.length + 1} of ${emails.length}…`);
+        try {
+          const result = await inviteWorkspaceTeacher({
+            data: { email, role, emailDelivery: sendEmail },
+          });
+          done.push({
+            email,
+            url: result.url,
+            note: result.sent
+              ? "Email sent"
+              : result.emailRequested
+                ? "Email failed, share the link"
+                : "Link ready",
+          });
+        } catch (cause) {
+          done.push({
+            email,
+            note: cause instanceof Error ? cause.message : "Not invited",
+          });
+        }
+        setResults([...done]);
+      }
+      setProgress("");
+      form.reset();
+    });
+    setProgress("");
   }
   return (
     <Dialog
@@ -347,6 +455,13 @@ function WorkspaceManager({
             <TabsList>
               <TabsTrigger value="members">Members</TabsTrigger>
               <TabsTrigger value="invitations">Invitations</TabsTrigger>
+              {data.joining && (
+                <TabsTrigger value="joining">
+                  Joining
+                  {data.joining.requests.length > 0 &&
+                    ` (${data.joining.requests.length})`}
+                </TabsTrigger>
+              )}
               <TabsTrigger value="activity">Activity</TabsTrigger>
             </TabsList>
             <TabsContent value="members" className="space-y-3">
@@ -457,14 +572,25 @@ function WorkspaceManager({
                 className="space-y-3 rounded-xl border p-4"
               >
                 <Label htmlFor="invited-email">Teacher email</Label>
-                <Input
-                  type="email"
+                <Textarea
                   id="invited-email"
                   name="email"
                   required
+                  rows={2}
+                  maxLength={10_000}
+                  aria-describedby="invited-email-help"
                   placeholder="colleague@school.example"
                   disabled={busy}
                 />
+                <p
+                  id="invited-email-help"
+                  className="text-sm text-muted-foreground"
+                >
+                  Inviting several people? Paste their addresses, separated by
+                  commas or new lines.
+                  {data.invitesLeft != null &&
+                    ` You can send ${data.invitesLeft} more today.`}
+                </p>
                 <div className="flex flex-wrap items-center gap-3">
                   <Label htmlFor="invitation-role">Role</Label>
                   <Select
@@ -501,9 +627,12 @@ function WorkspaceManager({
                   </p>
                 )}
                 <Button type="submit" disabled={busy}>
-                  {busy ? "Creating…" : "Create invitation"}
+                  {busy ? progress || "Creating…" : "Create invitation"}
                 </Button>
               </form>
+              {results.length > 0 && (
+                <InviteResults results={results} onError={setError} />
+              )}
               {link && (
                 <div className="space-y-2 rounded-xl bg-secondary p-4">
                   <p role="status" className="font-bold">
@@ -571,6 +700,16 @@ function WorkspaceManager({
                 ))
               )}
             </TabsContent>
+            {data.joining && (
+              <TabsContent value="joining" className="space-y-5">
+                <JoiningSettings
+                  joining={data.joining}
+                  busy={busy}
+                  act={act}
+                  onError={setError}
+                />
+              </TabsContent>
+            )}
             <TabsContent value="activity" className="space-y-2">
               <p className="text-sm text-muted-foreground">
                 Recent workspace changes. Invitation secrets and learner answers
@@ -593,6 +732,75 @@ function WorkspaceManager({
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+function InviteResults({
+  results,
+  onError,
+}: {
+  results: InviteResult[];
+  onError: (message: string) => void;
+}) {
+  const [copied, setCopied] = useState("");
+  const links = results.filter((result) => result.url);
+  async function copy(key: string, text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(key);
+    } catch {
+      onError("Your browser blocked copying. Invite people one at a time.");
+    }
+  }
+  return (
+    <div className="space-y-3 rounded-xl bg-secondary p-4">
+      <p role="status" className="font-bold">
+        {links.length} of {results.length} invitations created
+      </p>
+      <ul className="space-y-2 text-sm">
+        {results.map((result) => (
+          <li
+            key={result.email}
+            className="flex flex-wrap items-center justify-between gap-2"
+          >
+            <span className="min-w-0">
+              <strong className="break-all">{result.email}</strong>
+              <span className="block">{result.note}</span>
+            </span>
+            {result.url && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                aria-label={`Copy the link for ${result.email}`}
+                onClick={() => void copy(result.email, result.url!)}
+              >
+                {copied === result.email ? "Copied" : "Copy link"}
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {links.length > 1 && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() =>
+            void copy(
+              "all",
+              links.map((item) => `${item.email}\t${item.url}`).join("\n"),
+            )
+          }
+        >
+          {copied === "all" ? "Copied" : "Copy every link"}
+        </Button>
+      )}
+      <p className="text-sm">
+        Each link works once, for that address only, and expires after 48 hours.
+        Copy them before closing this dialog.
+      </p>
+    </div>
   );
 }
 

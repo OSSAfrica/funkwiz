@@ -46,6 +46,8 @@ colleague’s own draft for editing. See [the workspace guide](WORKSPACES.md).
   keep operator account/resource details out of the public template.
 - Hosted signup (Google, GitHub, confirmed email/password) with automatic per-account tenant/workspace
   provisioning, separate from Personal and School installation modes.
+- Hosted schools and organizations: instant creation within limits, join links,
+  verified email domains, join requests and inviting several people at once.
 - Adoption/contribution guides, documentation index and glossary, teacher/student
   guides, operations reference and a separate future-feature discussion.
 
