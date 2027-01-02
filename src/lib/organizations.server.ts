@@ -15,7 +15,8 @@ const hash = (token: string) =>
   createHash("sha256").update(token).digest("hex");
 const validToken = (token: string) => /^[A-Za-z0-9_-]{43}$/.test(token);
 
-function audit(
+/** The subject may be a member or a user. Either way their name can be shown. */
+export function audit(
   db: D1Database,
   workspaceId: string,
   actorId: string,
@@ -28,13 +29,15 @@ function audit(
 ) {
   return db
     .prepare(
-      `INSERT INTO workspace_audit (id, workspace_id, actor_id, action, subject_id, created_at) SELECT ?, ?, ?, ?, ?, ? WHERE ${condition}`,
+      `INSERT INTO workspace_audit (id, workspace_id, actor_id, action, subject_id, subject_user_id, created_at) SELECT ?, ?, ?, ?, ?, COALESCE((SELECT user_id FROM member WHERE id = ?), (SELECT id FROM user WHERE id = ?)), ? WHERE ${condition}`,
     )
     .bind(
       crypto.randomUUID(),
       workspaceId,
       actorId,
       action,
+      subjectId,
+      subjectId,
       subjectId,
       now,
       ...args,
@@ -57,7 +60,7 @@ export function rememberWorkspace(
 export async function lastWorkspace(db: D1Database, userId: string) {
   const row = await db
     .prepare(
-      "SELECT member.organization_id AS id FROM hosted_tenant JOIN member ON member.organization_id = hosted_tenant.last_organization_id AND member.user_id = hosted_tenant.user_id WHERE hosted_tenant.user_id = ?",
+      "SELECT member.organization_id AS id FROM hosted_tenant JOIN member ON member.organization_id = hosted_tenant.last_organization_id AND member.user_id = hosted_tenant.user_id AND member.role != 'paused' WHERE hosted_tenant.user_id = ?",
     )
     .bind(userId)
     .first<{ id: string }>();
@@ -315,6 +318,7 @@ export async function verifyDomain(
   await audit(db, workspaceId, actorId, "domain.verified", null, now).run();
 }
 
+type Standing = "member" | "paused" | "pending" | "declined";
 type Joinable = {
   id: string;
   name: string;
@@ -323,7 +327,7 @@ type Joinable = {
   verifiedDomain: string | null;
 };
 const joinable =
-  "SELECT organization.id, organization.name, profile.kind, profile.approve_joins AS approveJoins, (SELECT domain FROM workspace_domain WHERE organization_id = organization.id AND verified_at IS NOT NULL) AS verifiedDomain FROM organization JOIN organization_profile profile ON profile.organization_id = organization.id";
+  "SELECT organization.id, organization.name, profile.kind, profile.approve_joins AS approveJoins, (SELECT domain FROM workspace_domain WHERE organization_id = organization.id AND verified_at IS NOT NULL) AS verifiedDomain FROM organization JOIN organization_profile profile ON profile.organization_id = organization.id AND NOT EXISTS (SELECT 1 FROM workspace_closing closing WHERE closing.organization_id = organization.id)";
 
 export async function organizationByLink(
   db: D1Database,
@@ -351,13 +355,13 @@ export async function standing(
   db: D1Database,
   workspaceId: string,
   userId: string,
-): Promise<"member" | "pending" | "declined" | "none"> {
+): Promise<Standing | "none"> {
   const row = await db
     .prepare(
-      "SELECT CASE WHEN EXISTS (SELECT 1 FROM member WHERE organization_id = ?1 AND user_id = ?2) THEN 'member' ELSE COALESCE((SELECT status FROM workspace_join_request WHERE organization_id = ?1 AND user_id = ?2), 'none') END AS standing",
+      "SELECT COALESCE((SELECT CASE role WHEN 'paused' THEN 'paused' ELSE 'member' END FROM member WHERE organization_id = ?1 AND user_id = ?2), (SELECT status FROM workspace_join_request WHERE organization_id = ?1 AND user_id = ?2), 'none') AS standing",
     )
     .bind(workspaceId, userId)
-    .first<{ standing: "member" | "pending" | "declined" | "none" }>();
+    .first<{ standing: Standing | "none" }>();
   return row!.standing;
 }
 
@@ -370,7 +374,7 @@ export async function askToJoin(
   workspace: Joinable,
   via: "link" | "domain",
   now = Date.now(),
-): Promise<"member" | "pending" | "declined"> {
+): Promise<Standing> {
   const current = await standing(db, workspace.id, userId);
   if (current !== "none") return current;
   // Reads the setting again, so turning approval on applies at once.
@@ -401,6 +405,16 @@ export async function askToJoin(
   const after = await standing(db, workspace.id, userId);
   if (after === "none") throw new Error(full);
   return after;
+}
+
+/** Nobody new joins a school that is about to be deleted. */
+export async function assertNotClosing(db: D1Database, workspaceId: string) {
+  const closing = await db
+    .prepare("SELECT 1 FROM workspace_closing WHERE organization_id = ?")
+    .bind(workspaceId)
+    .first();
+  if (closing)
+    throw new Error("This workspace is closing, so nobody new can join.");
 }
 
 export async function joinRequests(db: D1Database, workspaceId: string) {
@@ -462,6 +476,7 @@ export async function answerJoinRequest(
     ]);
     return;
   }
+  await assertNotClosing(db, workspaceId);
   const memberId = crypto.randomUUID();
   const belongs =
     "EXISTS (SELECT 1 FROM member WHERE organization_id = ? AND user_id = ?)";
@@ -491,13 +506,18 @@ export async function answerJoinRequest(
     throw new Error(full);
 }
 /** After removal only a new invitation lets someone back. */
-export function keepOut(db: D1Database, workspaceId: string, userId: string) {
+export const keepOut = (db: D1Database, workspaceId: string, userId: string) =>
+  keepOutStatement(db, workspaceId, userId).run();
+export function keepOutStatement(
+  db: D1Database,
+  workspaceId: string,
+  userId: string,
+) {
   return db
     .prepare(
       "INSERT INTO workspace_join_request (id, organization_id, user_id, via, status, created_at) SELECT ?, organization_id, ?, 'link', 'declined', ? FROM organization_profile WHERE organization_id = ? ON CONFLICT(organization_id, user_id) DO UPDATE SET status = 'declined'",
     )
-    .bind(crypto.randomUUID(), userId, Date.now(), workspaceId)
-    .run();
+    .bind(crypto.randomUUID(), userId, Date.now(), workspaceId);
 }
 /** An accepted invitation settles whatever was asked before it. */
 export function settleJoinRequest(

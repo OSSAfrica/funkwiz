@@ -90,13 +90,14 @@ export async function chooseSpace(
   organizationId: string,
 ) {
   const belongs = await db
-    .select({ id: member.id })
+    .select({ role: member.role })
     .from(member)
     .where(
       and(eq(member.userId, userId), eq(member.organizationId, organizationId)),
     )
     .get();
-  if (!belongs) throw new Error("Choose a workspace you belong to.");
+  if (!isWorkspaceRole(belongs?.role))
+    throw new Error("Choose a workspace you belong to.");
   await db
     .insert(aiAppSpace)
     .values({ userId, clientId, organizationId })

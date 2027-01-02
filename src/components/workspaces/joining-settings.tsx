@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { BadgeCheck, Check, Copy } from "lucide-react";
+import { LocalDate } from "@/components/local-date";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -112,9 +113,14 @@ export function JoiningSettings({
       <section className="space-y-3 rounded-xl border p-4">
         <h3 className="text-lg font-bold">Join link</h3>
         <p className="text-sm text-muted-foreground">
-          {joining.link
-            ? `One link for all your teachers. It works until ${new Date(joining.link.expiresAt).toLocaleDateString()}.`
-            : "Share one link with all your teachers, such as in a staff group chat. It works for 30 days."}
+          {joining.link ? (
+            <>
+              One link for all your teachers. It works until{" "}
+              <LocalDate at={joining.link.expiresAt} />.
+            </>
+          ) : (
+            "Share one link with all your teachers, such as in a staff group chat. It works for 30 days."
+          )}
         </p>
         {link && joining.link && (
           <div className="space-y-2">

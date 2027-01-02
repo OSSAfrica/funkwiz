@@ -71,6 +71,13 @@
       "when": 1798876420196,
       "tag": "0009_organizations",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1798882131910,
+      "tag": "0010_ownership",
+      "breakpoints": true
     }
   ]
 }

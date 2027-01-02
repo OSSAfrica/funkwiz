@@ -83,6 +83,10 @@ to the Cloudflare account or operator-only email-delivery settings.
 | Delete other hosts' reports in this workspace         | No      | Yes   | Yes                                                      |
 | Invite Teachers/Admins and manage ordinary membership | No      | Yes   | Yes                                                      |
 | Grant/remove Owner role or remove an Owner            | No      | No    | Yes, while preserving at least one Owner                 |
+| Pause a member or let them back in                    | No      | Yes   | Yes                                                      |
+| Change the name or logo                               | No      | No    | Yes                                                      |
+| Transfer ownership, or close a hosted school          | No      | No    | Yes                                                      |
+| Leave                                                 | Yes     | Yes   | Yes, if another Owner remains                            |
 | Create additional workspaces                          | No      | No    | Yes; the bootstrap/operator account can also create them |
 
 Report access does not grant host controls, authoring rights or access to another
@@ -90,10 +94,9 @@ workspace. Owners/Admins reviewing someone else's report see the questions actua
 asked; unasked question content stays private to the original host. Quiz content
 that was asked is part of the report, even if the source quiz was not shared.
 
-Workspace deletion, arbitrary custom roles and co-hosting are not implemented.
+Arbitrary custom roles and co-hosting are not implemented.
 Role changes are checked on the server, and the last Owner cannot be removed or
-demoted even by concurrent requests. To transfer ownership, promote another member
-to Owner first, then change the previous Owner's role if appropriate.
+demoted even by concurrent requests. See [ownership and closing](#ownership-and-closing).
 
 ## Schools and organizations on the hosted service
 
@@ -171,19 +174,44 @@ Teachers see their own recent games and reports. Owners/Admins also see complete
 reports from other hosts in the active workspace. PDF/CSV/JSON downloads use the
 report view that the server authorizes for that viewer.
 
-Use **Manage workspace → Members** to change roles or remove access. Removal keeps
-the person's account, drafts and reports; memberships in other workspaces remain
-separate. Previously shared quizzes remain shared. Re-inviting a teacher to the
-same workspace restores access to their retained work.
+Use **Manage workspace → Members** to change roles, or to end someone's access:
 
-Removal blocks subsequent protected requests and host commands, and closes that
+- **Pause** keeps everything in place. The person can't open the workspace or host
+  in it until an Admin lets them back in, as a Teacher.
+- **Remove** asks which colleague takes over their shared quizzes and finished
+  reports. You can also leave these in the person's name. On the hosted service
+  their private drafts move to their own classroom. In School mode the drafts are
+  kept, and inviting the same person again restores them.
+
+Teachers can also leave by themselves, under **Workspace details**. They must finish
+their open games first. Their drafts move in the same way, and an Owner takes over
+what they shared. Accounts and other workspaces are never affected.
+
+Pausing and removal block later protected requests and host commands, and close that
 teacher's active host sockets for this workspace. It does not erase data already
 downloaded. Finish games before removing a host where possible: automatic games
 can continue on server timers, while manual games may need the host re-invited to
 finish. Admin report access is not a co-host feature.
 
 **Activity** shows recent workspace creation, invitation, membership, quiz-sharing
-and library-migration events. It does not contain invitation secrets or learner answers.
+and library-migration events, and names the person affected. If that person deletes
+their account, the entry stays without the name. It does not contain invitation
+secrets or learner answers.
+
+## Ownership and closing
+
+These are in **Manage workspace → Settings**, for Owners:
+
+- **Name and logo.** A logo is shown whole on a white square. Only members see it.
+- **Transfer ownership** makes a colleague the Owner and you an Admin, in one step.
+  For two Owners at once, change someone's role to Owner instead.
+- **Close this school**, on the hosted service. Typing the name starts a 14-day wait.
+  Everyone sees the date and can work as usual, but nobody new can join. Any Owner
+  can choose **Keep it open**. After that, an hourly job deletes the members, reports,
+  settings and activity. Each quiz returns to its author's own classroom as a draft.
+
+Nobody can leave or be removed from the personal classroom that came with their
+account. Self-hosted School installations don't offer closing.
 
 ## Move an existing Personal library
 

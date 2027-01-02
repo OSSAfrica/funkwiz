@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { HeroArt } from "./quiz-art";
 
 type SidebarProps = {
-  current: "library" | "games";
+  current: "library" | "games" | "workspace";
   /** Quizzes in the library, when this page has loaded them. */
   count?: number;
   openGames: number;
