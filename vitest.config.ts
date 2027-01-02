@@ -4,6 +4,16 @@ import { defineConfig } from "vitest/config";
 export default defineConfig(async () => ({
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   plugins: [
+    {
+      // Vitest hands every module to the next test worker in one message, and workerd
+      // stops at 32 MiB. Source maps of packages are most of that.
+      name: "no-package-source-maps",
+      enforce: "post" as const,
+      transform: (code: string, id: string) =>
+        id.includes("/node_modules/")
+          ? { code, map: { mappings: "" as const } }
+          : undefined,
+    },
     cloudflareTest({
       wrangler: { configPath: "./tests/worker/wrangler.jsonc" },
       miniflare: {
