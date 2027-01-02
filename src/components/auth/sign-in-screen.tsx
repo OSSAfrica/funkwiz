@@ -87,7 +87,7 @@ export function SignInScreen({
               email,
               password,
               name: String(fields.get("name")).trim(),
-              callbackURL: `${location.origin}/`,
+              callbackURL: `${location.origin}${next}`,
             },
             hosted
               ? checked
@@ -140,7 +140,7 @@ export function SignInScreen({
           <h2>Check your inbox.</h2>
           <ConfirmationSent
             email={confirming}
-            callbackURL={`${location.origin}/`}
+            callbackURL={`${location.origin}${next}`}
             onBack={() => {
               setConfirming("");
               setSetup(false);

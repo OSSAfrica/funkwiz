@@ -37,7 +37,7 @@ async function answerApp(request: Request, pass: Pass) {
   const origin = siteOrigin();
   const [allowed, teacher] = await Promise.all([
     allowedNow(db, userId, clientId),
-    teacherNow(db, env, userId),
+    teacherNow(db, env, userId, clientId),
   ]);
   const granted = String(scope ?? "").split(" ");
   const access = accessOf(allowed.filter((name) => granted.includes(name)));

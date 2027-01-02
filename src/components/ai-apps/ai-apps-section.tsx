@@ -9,7 +9,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { disconnectAiApp, listAiApps } from "@/lib/ai-apps/ai-apps.functions";
+import {
+  chooseAiAppSpace,
+  disconnectAiApp,
+  listAiApps,
+} from "@/lib/ai-apps/ai-apps.functions";
+import { SpaceSelect } from "./space-select";
 import { CONNECTOR_PATH } from "@/lib/ai-apps/apps";
 
 type Guide = {
@@ -148,16 +153,18 @@ function ConnectGuide() {
 }
 
 function ConnectedApps() {
-  const [apps, setApps] = useState<Awaited<
+  const [found, setFound] = useState<Awaited<
     ReturnType<typeof listAiApps>
   > | null>(null);
+  const apps = found?.apps;
+  const spaces = found?.spaces ?? [];
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   useEffect(() => {
     let active = true;
     listAiApps()
-      .then((found) => {
-        if (active) setApps(found);
+      .then((result) => {
+        if (active) setFound(result);
       })
       .catch(() => {
         if (active) setProblem("We couldn’t check which apps are connected.");
@@ -171,9 +178,32 @@ function ConnectedApps() {
     setProblem("");
     try {
       await disconnectAiApp({ data: app });
-      setApps((now) => now?.filter((item) => item.app !== app) ?? null);
+      setFound(
+        (now) =>
+          now && { ...now, apps: now.apps.filter((item) => item.app !== app) },
+      );
     } catch {
       setProblem("That app is still connected. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function move(app: string, space: string) {
+    setBusy(true);
+    setProblem("");
+    try {
+      await chooseAiAppSpace({ data: { app, space } });
+      setFound(
+        (now) =>
+          now && {
+            ...now,
+            apps: now.apps.map((item) =>
+              item.app === app ? { ...item, space } : item,
+            ),
+          },
+      );
+    } catch {
+      setProblem("That wasn’t saved. Try again.");
     } finally {
       setBusy(false);
     }
@@ -186,7 +216,7 @@ function ConnectedApps() {
       ) : null}
       {apps?.length ? (
         <ul className="space-y-3">
-          {apps.map(({ app, name, access, since }) => (
+          {apps.map(({ app, name, access, since, space }) => (
             <li
               key={app}
               className="flex flex-wrap items-center justify-between gap-3 text-sm"
@@ -213,6 +243,23 @@ function ConnectedApps() {
               >
                 Disconnect
               </Button>
+              {access === "change" && spaces.length > 1 && (
+                <div className="w-full space-y-1">
+                  <span className="text-muted-foreground">
+                    Saves new quizzes in
+                  </span>
+                  <SpaceSelect
+                    label={`Where ${name} saves new quizzes`}
+                    spaces={spaces}
+                    // The first is where they go when nothing was chosen.
+                    value={
+                      (spaces.find(({ id }) => id === space) ?? spaces[0]!).id
+                    }
+                    disabled={busy}
+                    onChange={(next) => void move(app, next)}
+                  />
+                </div>
+              )}
             </li>
           ))}
         </ul>

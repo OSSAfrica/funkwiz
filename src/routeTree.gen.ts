@@ -16,8 +16,10 @@ import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as GamesRouteImport } from './routes/games'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as JoinRouteImport } from './routes/join'
+import { Route as JoinTeamRouteImport } from './routes/join-team'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as McpRouteImport } from './routes/mcp'
+import { Route as NewOrganizationRouteImport } from './routes/new-organization'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as TermsRouteImport } from './routes/terms'
@@ -63,6 +65,11 @@ const JoinRoute = JoinRouteImport.update({
   path: '/join',
   getParentRoute: () => rootRouteImport,
 } as any)
+const JoinTeamRoute = JoinTeamRouteImport.update({
+  id: '/join-team',
+  path: '/join-team',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -71,6 +78,11 @@ const LoginRoute = LoginRouteImport.update({
 const McpRoute = McpRouteImport.update({
   id: '/mcp',
   path: '/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NewOrganizationRoute = NewOrganizationRouteImport.update({
+  id: '/new-organization',
+  path: '/new-organization',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -127,8 +139,10 @@ export interface FileRoutesByFullPath {
   '/games': typeof GamesRoute
   '/help': typeof HelpRoute
   '/join': typeof JoinRoute
+  '/join-team': typeof JoinTeamRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
+  '/new-organization': typeof NewOrganizationRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/terms': typeof TermsRoute
@@ -147,8 +161,10 @@ export interface FileRoutesByTo {
   '/games': typeof GamesRoute
   '/help': typeof HelpRoute
   '/join': typeof JoinRoute
+  '/join-team': typeof JoinTeamRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
+  '/new-organization': typeof NewOrganizationRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/terms': typeof TermsRoute
@@ -168,8 +184,10 @@ export interface FileRoutesById {
   '/games': typeof GamesRoute
   '/help': typeof HelpRoute
   '/join': typeof JoinRoute
+  '/join-team': typeof JoinTeamRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
+  '/new-organization': typeof NewOrganizationRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/terms': typeof TermsRoute
@@ -190,8 +208,10 @@ export interface FileRouteTypes {
     | '/games'
     | '/help'
     | '/join'
+    | '/join-team'
     | '/login'
     | '/mcp'
+    | '/new-organization'
     | '/privacy'
     | '/reset-password'
     | '/terms'
@@ -210,8 +230,10 @@ export interface FileRouteTypes {
     | '/games'
     | '/help'
     | '/join'
+    | '/join-team'
     | '/login'
     | '/mcp'
+    | '/new-organization'
     | '/privacy'
     | '/reset-password'
     | '/terms'
@@ -230,8 +252,10 @@ export interface FileRouteTypes {
     | '/games'
     | '/help'
     | '/join'
+    | '/join-team'
     | '/login'
     | '/mcp'
+    | '/new-organization'
     | '/privacy'
     | '/reset-password'
     | '/terms'
@@ -251,8 +275,10 @@ export interface RootRouteChildren {
   GamesRoute: typeof GamesRoute
   HelpRoute: typeof HelpRoute
   JoinRoute: typeof JoinRoute
+  JoinTeamRoute: typeof JoinTeamRoute
   LoginRoute: typeof LoginRoute
   McpRoute: typeof McpRoute
+  NewOrganizationRoute: typeof NewOrganizationRoute
   PrivacyRoute: typeof PrivacyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   TermsRoute: typeof TermsRoute
@@ -315,6 +341,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof JoinRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/join-team': {
+      id: '/join-team'
+      path: '/join-team'
+      fullPath: '/join-team'
+      preLoaderRoute: typeof JoinTeamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
@@ -327,6 +360,13 @@ declare module '@tanstack/react-router' {
       path: '/mcp'
       fullPath: '/mcp'
       preLoaderRoute: typeof McpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/new-organization': {
+      id: '/new-organization'
+      path: '/new-organization'
+      fullPath: '/new-organization'
+      preLoaderRoute: typeof NewOrganizationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -403,8 +443,10 @@ const rootRouteChildren: RootRouteChildren = {
   GamesRoute: GamesRoute,
   HelpRoute: HelpRoute,
   JoinRoute: JoinRoute,
+  JoinTeamRoute: JoinTeamRoute,
   LoginRoute: LoginRoute,
   McpRoute: McpRoute,
+  NewOrganizationRoute: NewOrganizationRoute,
   PrivacyRoute: PrivacyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   TermsRoute: TermsRoute,

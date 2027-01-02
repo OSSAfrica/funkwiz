@@ -5,7 +5,12 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  redirect,
+  useNavigate,
+  useRouter,
+} from "@tanstack/react-router";
 import {
   ArrowRight,
   Check,
@@ -53,7 +58,10 @@ import { listQuizzes } from "@/lib/quizzes.functions";
 import { RecentGames } from "@/components/live/recent-games";
 import { listRecentGames } from "@/lib/live/reports.functions";
 import { openLiveRoom } from "@/lib/live/client";
-import { getWorkspaceState } from "@/lib/workspaces.functions";
+import {
+  getWorkspaceState,
+  openWorkspaceOfQuiz,
+} from "@/lib/workspaces.functions";
 import {
   SchoolWelcome,
   WorkspaceControls,
@@ -164,6 +172,7 @@ function Library({
   onAccount: () => void;
 }) {
   const navigate = useNavigate();
+  const router = useRouter();
   const [hosting, setHosting] = useState(false);
   const { quizzes, error, busy, save, remove, migrate, share, copy } =
     useQuizLibrary(initial.quizzes);
@@ -188,13 +197,26 @@ function Library({
   useEffect(() => {
     if (!linked) return;
     const quiz = quizzes.find(({ id }) => id === linked);
-    if (quiz && quiz.canEdit !== false) setModal({ type: "editor", quiz });
-    else
-      setNotice(
-        "That quiz isn’t in this workspace. It may be in another one, or deleted.",
-      );
-    void navigate({ to: "/", search: {}, replace: true });
-  }, [linked, quizzes, navigate]);
+    const done = () => navigate({ to: "/", search: {}, replace: true });
+    if (quiz && quiz.canEdit !== false) {
+      setModal({ type: "editor", quiz });
+      void done();
+      return;
+    }
+    let current = true;
+    const missing = () => {
+      if (!current) return;
+      setNotice("We couldn’t find that quiz. It may have been deleted.");
+      void done();
+    };
+    // After a switch the library loads again, and this opens the quiz there.
+    openWorkspaceOfQuiz({ data: linked })
+      .then(({ opened }) => (opened && !quiz ? router.invalidate() : missing()))
+      .catch(missing);
+    return () => {
+      current = false;
+    };
+  }, [linked, quizzes, navigate, router]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
   const [sort, setSort] = useState<QuizSort>("newest");

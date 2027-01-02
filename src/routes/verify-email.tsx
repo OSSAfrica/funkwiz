@@ -1,11 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { VerifyEmailScreen } from "@/components/auth/verify-email";
+import { returnTo } from "@/lib/return-to";
 import { socialHead } from "@/lib/social";
 
 export const Route = createFileRoute("/verify-email")({
   validateSearch: (
     search: Record<string, unknown>,
-  ): { token?: string; invite?: string } => ({
+  ): { token?: string; invite?: string; next?: string } => ({
+    next: returnTo(search.next),
     token:
       typeof search.token === "string" &&
       /^[A-Za-z0-9_.-]{16,1024}$/.test(search.token)

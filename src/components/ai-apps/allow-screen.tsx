@@ -11,6 +11,9 @@ import {
   type Access,
   type App,
 } from "@/lib/ai-apps/apps";
+import { Label } from "@/components/ui/label";
+import { chooseAiAppSpace } from "@/lib/ai-apps/ai-apps.functions";
+import { SpaceSelect, type Space } from "./space-select";
 import { endSession } from "@/lib/sign-out";
 import { useHydrated } from "@/lib/use-hydrated";
 
@@ -47,9 +50,13 @@ async function decide(asked: string, scopes: string[] | null) {
 export function AllowScreen({
   asked,
   teacher,
+  spaces,
+  active,
 }: {
   asked: string;
   teacher: { email: string } | null;
+  spaces: Space[];
+  active: string | null;
 }) {
   const request = new URLSearchParams(asked);
   const app = appOf(request.get("client_id"), request.get("redirect_uri"));
@@ -93,6 +100,9 @@ export function AllowScreen({
             scopes={request.get("scope")?.split(" ") ?? []}
             email={teacher.email}
             next={next}
+            clientId={request.get("client_id") ?? ""}
+            spaces={spaces}
+            active={active}
           />
         )}
       </div>
@@ -106,15 +116,25 @@ function Permission({
   scopes,
   email,
   next,
+  clientId,
+  spaces,
+  active,
 }: {
   app: App;
   asked: string;
   scopes: string[];
   email: string;
   next: string;
+  clientId: string;
+  spaces: Space[];
+  active: string | null;
 }) {
   const mayChange = scopes.includes(CHANGE);
   const [access, setAccess] = useState<Access>(mayChange ? "change" : "read");
+  const [space, setSpace] = useState(
+    (spaces.find(({ id }) => id === active) ?? spaces[0])?.id ?? "",
+  );
+  const choosesSpace = spaces.length > 1 && access === "change";
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const hydrated = useHydrated();
@@ -126,6 +146,8 @@ function Permission({
       const wanted = [...scopesFor(access), STAY].filter((name) =>
         scopes.includes(name),
       );
+      if (allow && choosesSpace)
+        await chooseAiAppSpace({ data: { app: clientId, space } });
       window.location.assign(await decide(asked, allow ? wanted : null));
     } catch {
       setProblem(
@@ -192,6 +214,21 @@ function Permission({
             </label>
           ))}
       </div>
+      {choosesSpace && (
+        <div className="space-y-2">
+          <Label htmlFor="ai-app-space">Save its new quizzes in</Label>
+          <SpaceSelect
+            id="ai-app-space"
+            spaces={spaces}
+            value={space}
+            onChange={setSpace}
+          />
+          <p className="text-muted-foreground">
+            They start as private drafts. You can change this later in Account
+            settings.
+          </p>
+        </div>
+      )}
       <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
         <li>It can’t see students, results or other teachers’ quizzes.</li>
         <li>It can’t host a game, share a quiz or delete anything.</li>

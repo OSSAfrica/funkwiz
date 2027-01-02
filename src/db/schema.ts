@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   index,
   integer,
@@ -183,6 +184,11 @@ export const hostedTenant = sqliteTable("hosted_tenant", {
   plan: text("plan", { enum: ["free"] })
     .notNull()
     .default("free"),
+  // Where this teacher was working last, so signing in returns them there.
+  lastOrganizationId: text("last_organization_id").references(
+    () => organization.id,
+    { onDelete: "set null" },
+  ),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
 });
 export const member = sqliteTable(
@@ -239,6 +245,76 @@ export const workspaceAudit = sqliteTable("workspace_audit", {
   subjectId: text("subject_id"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
 });
+
+/** A school or organization. Personal classrooms on the hosted service have none. */
+export const organizationProfile = sqliteTable(
+  "organization_profile",
+  {
+    organizationId: text("organization_id")
+      .primaryKey()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["school", "organization"] }).notNull(),
+    createdBy: text("created_by").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    approveJoins: integer("approve_joins", { mode: "boolean" })
+      .notNull()
+      .default(true),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [index("organization_profile_creator_idx").on(table.createdBy)],
+);
+/** One reusable link for each organization. Making a new one ends the old one. */
+export const workspaceJoinLink = sqliteTable("workspace_join_link", {
+  organizationId: text("organization_id")
+    .primaryKey()
+    .references(() => organization.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+});
+/** An email domain. It counts only once its owner has proven it with DNS. */
+export const workspaceDomain = sqliteTable(
+  "workspace_domain",
+  {
+    organizationId: text("organization_id")
+      .primaryKey()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    domain: text("domain").notNull(),
+    proof: text("proof").notNull(),
+    verifiedAt: integer("verified_at", { mode: "timestamp_ms" }),
+  },
+  (table) => [
+    uniqueIndex("workspace_domain_verified_idx")
+      .on(table.domain)
+      .where(sql`${table.verifiedAt} IS NOT NULL`),
+  ],
+);
+export const workspaceJoinRequest = sqliteTable(
+  "workspace_join_request",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    via: text("via", { enum: ["link", "domain"] }).notNull(),
+    // A declined request stays, so the same person cannot keep asking.
+    status: text("status", { enum: ["pending", "declined"] })
+      .notNull()
+      .default("pending"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("workspace_join_request_user_idx").on(
+      table.organizationId,
+      table.userId,
+    ),
+    index("workspace_join_request_person_idx").on(table.userId),
+  ],
+);
 
 /*
  * AI apps that teachers let into their account, such as Claude, in the shape
@@ -441,3 +517,16 @@ export const oauthClientAssertion = sqliteTable("oauth_client_assertion", {
   id: text("id").primaryKey(),
   expiresAt: date("expires_at").notNull(),
 });
+
+/** Where an app's new quizzes go. Without a row, the teacher's own classroom. */
+export const aiAppSpace = sqliteTable(
+  "ai_app_space",
+  {
+    userId: ofUser().notNull(),
+    clientId: ofClient(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.clientId] })],
+);

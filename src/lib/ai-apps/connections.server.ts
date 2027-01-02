@@ -3,14 +3,21 @@ import type { DrizzleD1Database } from "drizzle-orm/d1";
 import * as schema from "@/db/schema";
 import { accessOf, appAt, mayBeApp, publishedApp, type Access } from "./apps";
 
-const { oauthAccessToken, oauthClient, oauthConsent, oauthRefreshToken } =
-  schema;
+const {
+  aiAppSpace,
+  oauthAccessToken,
+  oauthClient,
+  oauthConsent,
+  oauthRefreshToken,
+} = schema;
 export type Database = DrizzleD1Database<typeof schema>;
 export type Connection = {
   app: string;
   name: string;
   access: Access;
   since: string;
+  /** The workspace chosen for its new quizzes, if any. */
+  space: string | null;
 };
 
 const listOf = (json: string): string[] => {
@@ -86,29 +93,41 @@ export async function connectionsOf(
       createdAt: oauthConsent.createdAt,
       ownName: oauthClient.name,
       addresses: oauthClient.redirectUris,
+      space: aiAppSpace.organizationId,
     })
     .from(oauthConsent)
     .innerJoin(oauthClient, eq(oauthClient.clientId, oauthConsent.clientId))
+    .leftJoin(
+      aiAppSpace,
+      and(
+        eq(aiAppSpace.clientId, oauthConsent.clientId),
+        eq(aiAppSpace.userId, oauthConsent.userId),
+      ),
+    )
     .where(eq(oauthConsent.userId, userId));
-  return rows.flatMap(({ clientId, scopes, createdAt, ownName, addresses }) => {
-    const access = accessOf(listOf(scopes));
-    return mayBeApp(clientId) && access
-      ? [
-          {
-            app: clientId,
-            name: nameOf(clientId, ownName, listOf(addresses)),
-            access,
-            since: createdAt.toISOString(),
-          },
-        ]
-      : [];
-  });
+  return rows.flatMap(
+    ({ clientId, scopes, createdAt, ownName, addresses, space }) => {
+      const access = accessOf(listOf(scopes));
+      return mayBeApp(clientId) && access
+        ? [
+            {
+              app: clientId,
+              name: nameOf(clientId, ownName, listOf(addresses)),
+              access,
+              since: createdAt.toISOString(),
+              space,
+            },
+          ]
+        : [];
+    },
+  );
 }
 
 /** Takes back what was allowed, and what would let the app ask for a new pass. */
 export const disconnect = (db: Database, userId: string, clientId: string) => {
   const remove = (
     table:
+      | typeof aiAppSpace
       | typeof oauthConsent
       | typeof oauthAccessToken
       | typeof oauthRefreshToken,
@@ -120,5 +139,6 @@ export const disconnect = (db: Database, userId: string, clientId: string) => {
     remove(oauthConsent),
     remove(oauthAccessToken),
     remove(oauthRefreshToken),
+    remove(aiAppSpace),
   ]);
 };
