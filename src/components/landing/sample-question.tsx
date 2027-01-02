@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Check, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -56,8 +56,8 @@ export function SampleQuestion() {
           {index + 1} of {sampleQuestions.length}
         </span>
       </div>
-      <h2>{question.text}</h2>
-      <div className="landing-answers">
+      <h2 key={`question-${index}`}>{question.text}</h2>
+      <div className="landing-answers" key={`answers-${index}`}>
         {question.options.map((option, position) => (
           <button
             key={option}
@@ -69,7 +69,9 @@ export function SampleQuestion() {
                 (position === question.answer
                   ? "landing-right"
                   : "landing-faded"),
+              position === chosen && !right && "landing-wrong",
             )}
+            style={{ "--i": position } as CSSProperties}
             disabled={!hydrated || answered}
             onClick={() => choose(position)}
           >
@@ -82,6 +84,15 @@ export function SampleQuestion() {
             )}
             {answered && position === chosen && !right && (
               <X size={20} aria-label="Your answer" />
+            )}
+            {right && position === chosen && (
+              <span className="landing-burst" aria-hidden="true">
+                {[...answerShapes, ...answerShapes].map((shape, spark) => (
+                  <i key={spark} style={{ "--i": spark } as CSSProperties}>
+                    {shape}
+                  </i>
+                ))}
+              </span>
             )}
           </button>
         ))}

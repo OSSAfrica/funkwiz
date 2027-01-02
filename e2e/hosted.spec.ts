@@ -253,6 +253,25 @@ test("a teacher sets up a school, and a colleague joins with its link", async ({
     const link = await owner.page
       .getByLabel("Your join link", { exact: true })
       .inputValue();
+    // A long tab scrolls; it never squeezes the notice under the tabs.
+    const sizes = owner.page.viewportSize()!;
+    for (const size of [sizes, { width: 390, height: 640 }]) {
+      await owner.page.setViewportSize(size);
+      const settings = owner.page.getByRole("dialog");
+      const notice = await settings
+        .getByText("can view every report in this workspace")
+        .evaluate((node) => ({
+          bottom: node.getBoundingClientRect().bottom,
+          clipped: node.scrollHeight > node.clientHeight + 1,
+        }));
+      const tabs = (await settings.getByRole("tablist").boundingBox())!;
+      expect(notice.clipped).toBe(false);
+      expect(tabs.y).toBeGreaterThanOrEqual(notice.bottom);
+      await owner.page.screenshot({
+        path: `test-results/joining-${size.width}.png`,
+      });
+    }
+    await owner.page.setViewportSize(sizes);
     await owner.page.screenshot({ path: "test-results/joining.png" });
 
     // Signed out, then a new account, then back to the same link.
@@ -472,7 +491,10 @@ for (const width of [1440, 390])
           page.getByRole("contentinfo").getByRole("link", { name }),
         ).toBeVisible();
 
-      await page.getByRole("link", { name: "Join a game" }).click();
+      await page
+        .getByRole("navigation", { name: "Main" })
+        .getByRole("link", { name: "Join a game" })
+        .click();
       await expect(page).toHaveURL(/\/join/);
       await open(page, "/");
       await page
@@ -648,4 +670,63 @@ test("a quiz link asks a signed-out teacher to sign in first", async ({
   await expect(page).toHaveURL(/\/login\?next=/);
   await open(page, "/login?next=https://evil.test/");
   await expect(page).not.toHaveURL(/evil/);
+});
+
+test("the homepage answers, shows who it is for, and recovers a lost page", async ({
+  page,
+}) => {
+  await open(page, "/");
+  const sample = page.getByRole("region", { name: "Try a sample question" });
+  await sample.getByRole("button", { name: "Nile", exact: true }).click();
+  await expect(sample.getByRole("status")).toContainText("Correct!");
+
+  // The class answers once the example game is on screen.
+  const game = page.getByRole("img", { name: /question on the teacher/ });
+  await game.scrollIntoViewIfNeeded();
+  await expect(game).toContainText("24/ 24 answers in", { timeout: 15_000 });
+
+  const audiences = page.locator("#who");
+  await expect(audiences.getByRole("heading", { level: 3 })).toHaveText([
+    "Teachers",
+    "Students",
+    "Schools and organizations",
+    "Clubs, trainers and events",
+  ]);
+  await expect(
+    audiences.getByRole("link", { name: "Join a game" }),
+  ).toHaveAttribute("href", "/join");
+
+  // One dropped connection is retried without asking.
+  let dropped = 0;
+  await page.route("**/_serverFn/**", (route) =>
+    dropped++ ? route.continue() : route.abort(),
+  );
+  await audiences.getByRole("link", { name: "Set up your team" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Create your teacher account" }),
+  ).toBeVisible({ timeout: 15_000 });
+  expect(dropped).toBeGreaterThan(1);
+});
+
+test("the homepage is complete and still with reduced motion", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    baseURL: "http://127.0.0.1:3103",
+    reducedMotion: "reduce",
+  });
+  const page = await context.newPage();
+  await open(page, "/");
+  await expect(page.locator("[data-waiting]")).toHaveCount(0);
+  await expect(page.locator(".landing-screens")).toContainText(
+    "21/ 24 answers in",
+  );
+  expect(
+    await page.evaluate(
+      () =>
+        document.getAnimations().filter((a) => a.playState === "running")
+          .length,
+    ),
+  ).toBe(0);
+  await context.close();
 });
