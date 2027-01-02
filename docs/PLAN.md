@@ -48,6 +48,8 @@ colleague’s own draft for editing. See [the workspace guide](WORKSPACES.md).
   provisioning, separate from Personal and School installation modes.
 - Hosted schools and organizations: instant creation within limits, join links,
   verified email domains, join requests and inviting several people at once.
+- Workspace ownership: names and logos, pausing and leaving, handing over shared
+  work, one-step ownership transfer, and closing a hosted school after 14 days.
 - Adoption/contribution guides, documentation index and glossary, teacher/student
   guides, operations reference and a separate future-feature discussion.
 

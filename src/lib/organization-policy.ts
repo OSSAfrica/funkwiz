@@ -7,6 +7,8 @@ export const MEMBERS_PER_ORGANIZATION = 100;
 /** Anyone can sign up, so invitations must not become a way to send spam. */
 export const INVITATIONS_PER_DAY = 50;
 export const JOIN_LINK_DAYS = 30;
+/** Time to change your mind, and for everyone to save what they need. */
+export const CLOSING_DAYS = 14;
 
 /** Names appear in invitation emails, where a web address would become a link. */
 export function organizationNameProblem(name: string) {

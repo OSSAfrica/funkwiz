@@ -246,7 +246,7 @@ test("workspace UI shares privately and creates revocable invitation links", asy
       }),
     ).toBeVisible();
     await page
-      .getByRole("button", { name: "Manage workspace", exact: true })
+      .getByRole("link", { name: "Manage workspace", exact: true })
       .click();
     await page.getByRole("tab", { name: "Invitations", exact: true }).click();
     await page
@@ -776,9 +776,9 @@ test("invites teachers, isolates drafts and workspaces, and exposes reports only
       ),
     ).toBe(true);
     await owner
-      .getByRole("button", { name: "Manage workspace", exact: true })
+      .getByRole("link", { name: "Manage workspace", exact: true })
       .click();
-    await expect(owner.getByRole("dialog")).toBeVisible();
+    await expect(owner).toHaveURL(/\/workspace$/);
     await expect(
       owner.getByRole("tab", { name: "Invitations", exact: true }),
     ).toBeVisible();

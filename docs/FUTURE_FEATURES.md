@@ -32,7 +32,7 @@ experiences. It does not need a monorepo or separate frontend for these modes.
 
 Workspace creation is currently limited to existing Owners and the configured
 bootstrap/operator account. A workspace can represent a department, tutoring team
-or club; class rosters are a separate concept. Workspace deletion is disabled.
+or club; class rosters are a separate concept.
 
 Owners/Admins administer application access. The cloud operator still controls the
 underlying database and backups; application roles do not remove infrastructure

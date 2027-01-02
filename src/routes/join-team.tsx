@@ -119,6 +119,11 @@ function JoinTeam() {
                 <strong>Request sent.</strong> An Admin will answer it. You’ll
                 then find {team.name} in your workspace list.
               </p>
+            ) : team.standing === "paused" ? (
+              <p role="status">
+                Your access to {team.name} is paused. Ask an Admin there to let
+                you back in.
+              </p>
             ) : team.standing === "declined" ? (
               <p role="status">
                 You can’t join with this link. Ask an Admin to invite you by

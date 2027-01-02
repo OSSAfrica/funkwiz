@@ -243,6 +243,10 @@ export const workspaceAudit = sqliteTable("workspace_audit", {
   }),
   action: text("action").notNull(),
   subjectId: text("subject_id"),
+  // Who it happened to, if it was a person. A link, so a deleted name goes too.
+  subjectUserId: text("subject_user_id").references(() => user.id, {
+    onDelete: "set null",
+  }),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
 });
 
@@ -264,6 +268,17 @@ export const organizationProfile = sqliteTable(
   },
   (table) => [index("organization_profile_creator_idx").on(table.createdBy)],
 );
+/** A school or organization its owner is closing. It is deleted after this date. */
+export const workspaceClosing = sqliteTable("workspace_closing", {
+  organizationId: text("organization_id")
+    .primaryKey()
+    .references(() => organization.id, { onDelete: "cascade" }),
+  requestedBy: text("requested_by").references(() => user.id, {
+    onDelete: "set null",
+  }),
+  closesAt: integer("closes_at", { mode: "timestamp_ms" }).notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+});
 /** One reusable link for each organization. Making a new one ends the old one. */
 export const workspaceJoinLink = sqliteTable("workspace_join_link", {
   organizationId: text("organization_id")
