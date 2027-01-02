@@ -3,18 +3,20 @@ import {
   ArrowRight,
   Crown,
   FileText,
+  PartyPopper,
   Plus,
+  Presentation,
+  School,
+  Smartphone,
   Sparkles,
   Trophy,
-  Users,
 } from "lucide-react";
+import type { CSSProperties } from "react";
 import { LiveBrand } from "@/components/live/live-common";
 import { Button } from "@/components/ui/button";
-import {
-  answerShapes,
-  sampleQuestions,
-  SampleQuestion,
-} from "./sample-question";
+import { answerShapes, SampleQuestion } from "./sample-question";
+import { GameScreens } from "./game-screens";
+import { useLandingMotion } from "./use-landing-motion";
 
 const source = "https://github.com/OSSAfrica/funkwiz";
 const podium = [
@@ -27,6 +29,8 @@ const results = [
   { label: "Question 2", correct: 76 },
   { label: "Question 3", correct: 41 },
 ];
+/** The order in which one group of artwork arrives. */
+const order = (index: number) => ({ "--i": index }) as CSSProperties;
 const faqs = [
   {
     question: "Is Funkwiz free?",
@@ -71,8 +75,9 @@ function CreateAccount({ children }: { children: string }) {
 }
 
 export function LandingPage({ operator }: { operator: string | null }) {
+  const motion = useLandingMotion();
   return (
-    <div className="landing">
+    <div className="landing" ref={motion}>
       <a className="skip-link" href="#main">
         Skip to main content
       </a>
@@ -83,8 +88,8 @@ export function LandingPage({ operator }: { operator: string | null }) {
             <a href="#how" className="landing-wide">
               How it works
             </a>
-            <a href="#teachers" className="landing-wide">
-              For teachers
+            <a href="#who" className="landing-wide">
+              Who it’s for
             </a>
             <Link to="/login" search={{}}>
               Sign in
@@ -96,11 +101,24 @@ export function LandingPage({ operator }: { operator: string | null }) {
         </div>
       </header>
       <main id="main">
-        <section className="landing-hero">
+        <section className="landing-hero" data-pointer>
+          <div className="landing-shapes" aria-hidden="true">
+            {answerShapes.map((shape, index) => (
+              <span key={shape} className={`shape-${index}`}>
+                <i style={order(index)}>{shape}</i>
+              </span>
+            ))}
+          </div>
           <div className="landing-wrap">
             <div className="landing-hero-copy">
               <h1>
-                Great questions start with <span>you.</span>
+                Great questions start with{" "}
+                <span>
+                  you.
+                  <svg viewBox="0 0 120 12" aria-hidden="true">
+                    <path d="M3 8C26 2 52 3 72 6s32 3 45-2" pathLength="1" />
+                  </svg>
+                </span>
               </h1>
               <p>
                 Turn any lesson into a live quiz your whole class can play from
@@ -134,10 +152,18 @@ export function LandingPage({ operator }: { operator: string | null }) {
             <h2>From idea to game in three steps.</h2>
             <ol className="landing-steps">
               <li>
-                <div className="landing-step-art art-gold" aria-hidden="true">
-                  <span className="landing-chip">Rivers of Africa</span>
-                  <span className="landing-chip">10 questions</span>
-                  <span className="landing-chip chip-add">
+                <div
+                  className="landing-step-art art-gold"
+                  aria-hidden="true"
+                  data-reveal
+                >
+                  <span className="landing-chip" style={order(0)}>
+                    Rivers of Africa
+                  </span>
+                  <span className="landing-chip" style={order(1)}>
+                    10 questions
+                  </span>
+                  <span className="landing-chip chip-add" style={order(2)}>
                     <Plus size={15} /> Add a question
                   </span>
                 </div>
@@ -148,8 +174,18 @@ export function LandingPage({ operator }: { operator: string | null }) {
                 </p>
               </li>
               <li>
-                <div className="landing-step-art art-lilac" aria-hidden="true">
-                  <span className="landing-code">482 613</span>
+                <div
+                  className="landing-step-art art-lilac"
+                  aria-hidden="true"
+                  data-reveal
+                >
+                  <span className="landing-code">
+                    {[..."482 613"].map((digit, index) => (
+                      <i key={index} style={order(index)}>
+                        {digit}
+                      </i>
+                    ))}
+                  </span>
                 </div>
                 <h3>Share the code</h3>
                 <p>
@@ -158,11 +194,16 @@ export function LandingPage({ operator }: { operator: string | null }) {
                 </p>
               </li>
               <li>
-                <div className="landing-step-art art-sage" aria-hidden="true">
+                <div
+                  className="landing-step-art art-sage"
+                  aria-hidden="true"
+                  data-reveal
+                >
                   {answerShapes.map((shape, index) => (
                     <span
                       key={shape}
                       className={`landing-tile answer-${index}`}
+                      style={order(index)}
                     >
                       {shape}
                     </span>
@@ -187,51 +228,19 @@ export function LandingPage({ operator }: { operator: string | null }) {
                 their phones. Even the quiet ones get a say.
               </p>
             </div>
-            <div
-              className="landing-screens"
-              role="img"
-              aria-label="A question on the teacher’s screen, with the same four answers on a student’s phone."
-            >
-              <div className="landing-screen">
-                <div className="landing-screen-bar">
-                  <LiveBrand />
-                  <span>
-                    GAME <strong>482613</strong>
-                  </span>
-                </div>
-                <div className="landing-screen-body">
-                  <div className="landing-screen-meta">
-                    <span>Question 1 of 10</span>
-                    <span>
-                      <Users size={15} /> 21 / 24 answers in
-                    </span>
-                  </div>
-                  <p>{sampleQuestions[0].text}</p>
-                  <div className="landing-mini-answers">
-                    {sampleQuestions[0].options.map((option, index) => (
-                      <span key={option} className={`answer-${index}`}>
-                        <i>{answerShapes[index]}</i> {option}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
-              <div className="landing-phone">
-                <span>Amara</span>
-                <p>{sampleQuestions[0].text}</p>
-                <div className="landing-mini-answers">
-                  {sampleQuestions[0].options.map((option, index) => (
-                    <span key={option} className={`answer-${index}`}>
-                      <i>{answerShapes[index]}</i> {option}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </div>
+            <GameScreens />
             <div className="landing-podium-row">
-              <ol className="landing-podium" aria-label="Example final podium">
+              <ol
+                className="landing-podium"
+                aria-label="Example final podium"
+                data-reveal
+              >
                 {podium.map((player) => (
-                  <li key={player.name} className={`place-${player.place}`}>
+                  <li
+                    key={player.name}
+                    className={`place-${player.place}`}
+                    style={order(3 - player.place)}
+                  >
                     {player.place === 1 ? (
                       <Crown size={24} aria-hidden="true" />
                     ) : (
@@ -254,6 +263,60 @@ export function LandingPage({ operator }: { operator: string | null }) {
           </div>
         </section>
 
+        <section className="landing-section landing-who" id="who">
+          <div className="landing-wrap">
+            <h2>Made for everyone in the room.</h2>
+            <ul>
+              <li>
+                <Presentation size={30} aria-hidden="true" />
+                <h3>Teachers</h3>
+                <p>
+                  Make a quiz, host it live and see what your class understood.
+                </p>
+                <Link to="/login" search={{ create: true }}>
+                  Create a free account <ArrowRight size={17} />
+                </Link>
+              </li>
+              <li>
+                <Smartphone size={30} aria-hidden="true" />
+                <h3>Students</h3>
+                <p>
+                  Type the code, pick a nickname and play. No account, nothing
+                  to install.
+                </p>
+                <Link to="/join" search={{}}>
+                  Join a game <ArrowRight size={17} />
+                </Link>
+              </li>
+              <li>
+                <School size={30} aria-hidden="true" />
+                <h3>Schools and organizations</h3>
+                <p>
+                  Bring your staff together, share quizzes and choose who
+                  manages the team.
+                </p>
+                <Link
+                  to="/login"
+                  search={{ create: true, next: "/new-organization" }}
+                >
+                  Set up your team <ArrowRight size={17} />
+                </Link>
+              </li>
+              <li>
+                <PartyPopper size={30} aria-hidden="true" />
+                <h3>Clubs, trainers and events</h3>
+                <p>
+                  Warm up a workshop, run a quiz night or test what a study
+                  group remembers.
+                </p>
+                <Link to="/login" search={{ create: true }}>
+                  Host your first quiz <ArrowRight size={17} />
+                </Link>
+              </li>
+            </ul>
+          </div>
+        </section>
+
         <section className="landing-section" id="teachers">
           <div className="landing-wrap">
             <h2>Less prep. A clearer picture.</h2>
@@ -270,13 +333,15 @@ export function LandingPage({ operator }: { operator: string | null }) {
                     sees.
                   </p>
                 </div>
-                <div className="landing-draft" aria-hidden="true">
+                <div className="landing-draft" aria-hidden="true" data-reveal>
                   <span>
                     <FileText size={17} /> Water cycle, Year 7
                   </span>
-                  <p>What turns water vapour into clouds?</p>
-                  <p>Which process returns water to the sea?</p>
-                  <p>Why do puddles disappear on a hot day?</p>
+                  <p style={order(0)}>What turns water vapour into clouds?</p>
+                  <p style={order(1)}>
+                    Which process returns water to the sea?
+                  </p>
+                  <p style={order(2)}>Why do puddles disappear on a hot day?</p>
                 </div>
               </article>
               <article className="feature-report">
@@ -285,9 +350,12 @@ export function LandingPage({ operator }: { operator: string | null }) {
                   Every game leaves a report, so you can spot the questions that
                   tripped people up.
                 </p>
-                <ul aria-label="Example report: share of correct answers">
-                  {results.map((row) => (
-                    <li key={row.label}>
+                <ul
+                  aria-label="Example report: share of correct answers"
+                  data-reveal
+                >
+                  {results.map((row, index) => (
+                    <li key={row.label} style={order(index)}>
                       <span>{row.label}</span>
                       <span className="landing-bar" aria-hidden="true">
                         <i style={{ width: `${row.correct}%` }} />
@@ -355,7 +423,14 @@ export function LandingPage({ operator }: { operator: string | null }) {
           </div>
         </section>
 
-        <section className="landing-final">
+        <section className="landing-final" data-reveal>
+          <div className="landing-final-shapes" aria-hidden="true">
+            {answerShapes.map((shape, index) => (
+              <i key={shape} className={`shape-${index}`} style={order(index)}>
+                {shape}
+              </i>
+            ))}
+          </div>
           <div className="landing-wrap">
             <h2>What will you ask first?</h2>
             <CreateAccount>Create a free account</CreateAccount>
