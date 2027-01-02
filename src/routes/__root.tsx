@@ -1,8 +1,10 @@
+import { useEffect, useState } from "react";
 import {
   HeadContent,
   Scripts,
   createRootRoute,
   useRouter,
+  useRouterState,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
@@ -52,6 +54,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body>
+        <PageProgress />
         <ClassroomNotice origin={classroomOrigin} />
         {children}
         <ThemeToggle />
@@ -72,18 +75,52 @@ function RootDocument({ children }: { children: React.ReactNode }) {
   );
 }
 
-function WorkspaceError({ reset }: ErrorComponentProps) {
+/** Shows that a page is on its way. CSS waits a moment, so quick ones don't flash. */
+function PageProgress() {
+  const loading = useRouterState({
+    select: (state) => state.status === "pending",
+  });
+  return loading ? (
+    <div
+      className="page-progress"
+      role="progressbar"
+      aria-label="Loading page"
+    />
+  ) : null;
+}
+
+/** When the last automatic retry ran, so a lasting outage isn't hammered. */
+let retriedAt = -Infinity;
+
+function WorkspaceError({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
+  const [retrying, setRetrying] = useState(false);
+  useEffect(() => {
+    // Browsers report a dropped connection as a TypeError.
+    if (!(error instanceof TypeError) || Date.now() - retriedAt < 30_000)
+      return;
+    setRetrying(true);
+    const timer = setTimeout(() => {
+      retriedAt = Date.now();
+      void router
+        .invalidate()
+        .then(reset)
+        .finally(() => setRetrying(false));
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [error, reset, router]);
   return (
     <main className="workspace-error">
       <div className="auth-form-card">
         <span className="eyebrow">A LITTLE HICCUP</span>
         <h1>Let’s give that another go.</h1>
-        <p>
-          We couldn’t open your workspace. Check your connection, then try
-          again.
+        <p role="status">
+          {retrying
+            ? "The connection dropped. Trying again…"
+            : "We couldn’t open this page. Check your connection, then try again."}
         </p>
         <Button
+          disabled={retrying}
           onClick={() => {
             void router.invalidate().then(reset);
           }}

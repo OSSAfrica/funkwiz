@@ -53,7 +53,8 @@ function NewOrganization() {
     setError("");
     try {
       await registerOrganization({ data: { name, kind } });
-      await router.invalidate();
+      // Kept pages still show the previous workspace.
+      router.clearCache();
       await router.navigate({ to: "/" });
     } catch (cause) {
       setError(
@@ -120,6 +121,8 @@ function NewOrganization() {
                     name="name"
                     required
                     maxLength={100}
+                    onInput={() => setError("")}
+                    aria-invalid={Boolean(error)}
                     autoComplete="organization"
                     placeholder={
                       kind === "school"
